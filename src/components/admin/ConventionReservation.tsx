@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { IconCamera, IconCheck, IconFileCertificate, IconFileTypePdf, IconPhoto, IconX } from "@tabler/icons-react";
 import { enregistrerConvention } from "@/app/(app)/admin/conventions/actions";
-import { reduirePhoto } from "@/lib/imageNavigateur";
+import { useScanner } from "@/components/scan/EditeurScan";
 
 export interface ConventionVue {
   conventionId?: string;
@@ -35,6 +35,7 @@ export function ConventionReservation({ convention }: { convention: ConventionVu
   const [commentaire, setCommentaire] = useState(convention.commentaire ?? "");
   const [fichiers, setFichiers] = useState<Fichiers>(null);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
+  const { scanner, editeurScan } = useScanner();
   const [enCours, demarrer] = useTransition();
   const pdfRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -49,7 +50,8 @@ export function ConventionReservation({ convention }: { convention: ConventionVu
   async function ajouterPhotos(liste: FileList | null) {
     if (!liste?.length) return;
     try {
-      const reduites = await Promise.all([...liste].map((f) => reduirePhoto(f, 2000)));
+      const reduites = await scanner([...liste]);
+      if (reduites.length === 0) return;
       setFichiers((f) => ({ type: "photos", pages: [...(f?.type === "photos" ? f.pages : []), ...reduites] }));
       apresChoix();
     } catch {
@@ -175,6 +177,7 @@ export function ConventionReservation({ convention }: { convention: ConventionVu
                 e.target.value = "";
               }}
             />
+            {editeurScan}
             <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
             <input ref={galerieRef} type="file" accept="image/*" multiple hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
           </div>

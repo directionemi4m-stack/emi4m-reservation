@@ -3,6 +3,7 @@
 import { useActionState, useRef } from "react";
 import { retirerFicheCham, televerserFicheCham, type EtatAction } from "@/app/(app)/cham/actions";
 import { BoutonConfirmation } from "@/components/admin/BoutonConfirmation";
+import { useScanner } from "@/components/scan/EditeurScan";
 
 const ETAT_INITIAL: EtatAction = { succes: true };
 
@@ -18,6 +19,24 @@ export function FicheCham({
   const [etat, envoyer, envoiEnCours] = useActionState(televerserFicheCham, ETAT_INITIAL);
   const [, retirer, retraitEnCours] = useActionState(retirerFicheCham, ETAT_INITIAL);
   const champFichier = useRef<HTMLInputElement>(null);
+  const { scanner, editeurScan } = useScanner();
+
+  // Une photo passe d'abord par le scanner (recadrage, fond blanc) ; un PDF part tel quel.
+  async function choisi(champ: HTMLInputElement) {
+    const f = champ.files?.[0];
+    if (!f) return;
+    if (f.type.startsWith("image/")) {
+      const [page] = await scanner([f]);
+      if (!page) {
+        champ.value = "";
+        return;
+      }
+      const dt = new DataTransfer();
+      dt.items.add(new File([page], "fiche.jpg", { type: "image/jpeg" }));
+      champ.files = dt.files;
+    }
+    champ.form?.requestSubmit();
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
@@ -34,6 +53,7 @@ export function FicheCham({
       ) : (
         <span className="text-slate-400">Aucune fiche scannée</span>
       )}
+      {editeurScan}
       <form action={envoyer}>
         <input type="hidden" name="id" value={eleveId} />
         <input
@@ -42,7 +62,7 @@ export function FicheCham({
           name="fiche"
           accept="image/*,application/pdf"
           className="hidden"
-          onChange={(e) => e.currentTarget.files?.length && e.currentTarget.form?.requestSubmit()}
+          onChange={(e) => choisi(e.currentTarget)}
         />
         <button
           type="button"

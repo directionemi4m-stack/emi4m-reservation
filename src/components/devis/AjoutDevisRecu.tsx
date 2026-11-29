@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { IconCamera, IconFileTypePdf, IconPhoto } from "@tabler/icons-react";
 import { analyserDevisRecu, archiverDevisRecu } from "@/app/(app)/admin/devis/actions";
-import { reduirePhoto } from "@/lib/imageNavigateur";
+import { useScanner } from "@/components/scan/EditeurScan";
 
 const champClass =
   "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30";
@@ -22,6 +22,7 @@ export function AjoutDevisRecu({ fournisseurs }: { fournisseurs: string[] }) {
   const [objet, setObjet] = useState("");
   const [validite, setValidite] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
+  const { scanner, editeurScan } = useScanner();
   const [analyse, demarrerAnalyse] = useTransition();
   const [envoi, demarrerEnvoi] = useTransition();
   const pdfRef = useRef<HTMLInputElement>(null);
@@ -57,7 +58,8 @@ export function AjoutDevisRecu({ fournisseurs }: { fournisseurs: string[] }) {
     if (!liste?.length) return;
     setMessage(null);
     try {
-      const reduites = await Promise.all([...liste].map((f) => reduirePhoto(f, 2000)));
+      const reduites = await scanner([...liste]);
+      if (reduites.length === 0) return;
       setFichiers((avant) => ({ type: "photos", pages: [...(avant?.type === "photos" ? avant.pages : []), ...reduites] }));
       setDate((d) => d || aujourdHui());
     } catch {
@@ -85,6 +87,7 @@ export function AjoutDevisRecu({ fournisseurs }: { fournisseurs: string[] }) {
   const inputs = (
     <>
       <input ref={pdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { choisirPdf(e.target.files?.[0]); e.target.value = ""; }} />
+      {editeurScan}
       <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
       <input ref={galerieRef} type="file" accept="image/*" multiple hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
     </>

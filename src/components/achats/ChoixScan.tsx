@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { IconCamera, IconFileTypePdf, IconPhoto } from "@tabler/icons-react";
-import { reduirePhoto } from "@/lib/imageNavigateur";
+import { useScanner } from "@/components/scan/EditeurScan";
 
 const bouton = "flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50";
 
@@ -15,6 +15,7 @@ export function ChoixScan({ nom = "fichiers", libelle }: { nom?: string; libelle
   const galerieRef = useRef<HTMLInputElement>(null);
   const [fichiers, setFichiers] = useState<File[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
+  const { scanner, editeurScan } = useScanner();
 
   function remplir(liste: File[]) {
     setFichiers(liste);
@@ -28,7 +29,8 @@ export function ChoixScan({ nom = "fichiers", libelle }: { nom?: string; libelle
     if (!liste?.length) return;
     setErreur(null);
     try {
-      const jpeg = await Promise.all([...liste].map((f) => reduirePhoto(f, 2000)));
+      const jpeg = await scanner([...liste]);
+      if (jpeg.length === 0) return;
       const deja = fichiers.filter((f) => f.type === "image/jpeg");
       remplir([...deja, ...jpeg.map((b, i) => new File([b], `page-${deja.length + i + 1}.jpg`, { type: "image/jpeg" }))]);
     } catch {
@@ -45,6 +47,7 @@ export function ChoixScan({ nom = "fichiers", libelle }: { nom?: string; libelle
 
   return (
     <div className="flex flex-col gap-1.5">
+      {editeurScan}
       <span className="text-xs font-medium text-slate-600">{libelle}</span>
       <input ref={champ} type="file" name={nom} multiple hidden />
       <input ref={pdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) remplir([f]); e.target.value = ""; }} />

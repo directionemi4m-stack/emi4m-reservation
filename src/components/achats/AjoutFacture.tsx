@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { IconCamera, IconFileTypePdf, IconPhoto, IconX } from "@tabler/icons-react";
 import { analyserFacture, archiverFacture } from "@/app/(app)/admin/achats/actions";
 import { normaliserNomFichier } from "@/lib/factures";
-import { reduirePhoto } from "@/lib/imageNavigateur";
+import { useScanner } from "@/components/scan/EditeurScan";
 
 const champClass =
   "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30";
@@ -80,6 +80,7 @@ export function AjoutFacture({
   const [apercu, setApercu] = useState<string | null>(null);
   const [lu, setLu] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
+  const { scanner, editeurScan } = useScanner();
   const [analyse, demarrerAnalyse] = useTransition();
   const [envoi, demarrerEnvoi] = useTransition();
   const pdfRef = useRef<HTMLInputElement>(null);
@@ -135,7 +136,8 @@ export function AjoutFacture({
     if (!liste?.length) return;
     setMessage(null);
     try {
-      const reduites = await Promise.all([...liste].map((f) => reduirePhoto(f, 2000)));
+      const reduites = await scanner([...liste]);
+      if (reduites.length === 0) return;
       const avant = fichiers?.type === "photos" ? fichiers.pages : [];
       setFichiers({ type: "photos", pages: [...avant, ...reduites] });
       if (avant.length === 0) {
@@ -170,6 +172,7 @@ export function AjoutFacture({
   const inputs = (
     <>
       <input ref={pdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { choisirPdf(e.target.files?.[0]); e.target.value = ""; }} />
+      {editeurScan}
       <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
       <input ref={galerieRef} type="file" accept="image/*" multiple hidden onChange={(e) => { ajouterPhotos(e.target.files); e.target.value = ""; }} />
     </>

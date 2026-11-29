@@ -3,12 +3,9 @@
 import { useRef, useState, useTransition } from "react";
 import { IconCamera, IconFileTypePdf, IconPhoto } from "@tabler/icons-react";
 import { deposerDocument } from "@/app/(app)/admin/locations/actions";
-import { reduirePhoto } from "@/lib/imageNavigateur";
+import { useScanner } from "@/components/scan/EditeurScan";
 
 const LIBELLES = ["Contrat de location", "Attestation d'assurance", "Caution", "Règlement", "Autre"];
-
-// 2000 px de côté : lisible une fois archivé en PDF.
-const compresser = (fichier: File) => reduirePhoto(fichier, 2000);
 
 // Archive un document rendu par la famille : un PDF, ou une ou plusieurs photos du papier
 // (une page par photo) regroupées en un seul PDF dans le dossier Drive de la location.
@@ -16,6 +13,7 @@ export function AjoutDocument({ locationId }: { locationId: string }) {
   const [pages, setPages] = useState<Blob[]>([]);
   const [libelle, setLibelle] = useState(LIBELLES[0]);
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
+  const { scanner, editeurScan } = useScanner();
   const [enCours, demarrer] = useTransition();
   const pdfRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -37,7 +35,8 @@ export function AjoutDocument({ locationId }: { locationId: string }) {
     if (!liste?.length) return;
     setMessage(null);
     try {
-      const reduites = await Promise.all([...liste].map(compresser));
+      const reduites = await scanner([...liste]);
+      if (reduites.length === 0) return;
       setPages((p) => [...p, ...reduites]);
     } catch {
       setMessage({ ok: false, texte: "Cette photo n'a pas pu être lue (format non pris en charge)." });
@@ -74,6 +73,7 @@ export function AjoutDocument({ locationId }: { locationId: string }) {
         </button>
       </div>
 
+      {editeurScan}
       <input
         ref={photoRef}
         type="file"

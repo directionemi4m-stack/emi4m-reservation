@@ -5,7 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { IconCamera } from "@tabler/icons-react";
 import { signerSurPlace, type EtatAction } from "@/app/(app)/admin/achats/occasion/actions";
 import { PadSignature } from "@/components/bulletins/PadSignature";
-import { reduirePhoto } from "@/lib/imageNavigateur";
+import { useScanner } from "@/components/scan/EditeurScan";
 
 // Signature de l'attestation sur le téléphone de la direction : le vendeur relit, coche
 // « Lu et approuvé, bon pour vente » et signe au doigt ; puis la direction signe.
@@ -27,13 +27,18 @@ export function SignatureSurPlace({
   const [etat, action, enCours] = useActionState(signerSurPlace, { succes: true } as EtatAction);
   const [piece, setPiece] = useState<string | null>(null);
   const pieceRef = useRef<HTMLInputElement>(null);
+  const { scanner, editeurScan } = useScanner();
 
   // La photo de la pièce d'identité est convertie en JPEG (les photos d'iPhone sont en HEIC).
   async function photoPiece(fichiers: FileList | null) {
     const f = fichiers?.[0];
     if (!f || !pieceRef.current) return;
     try {
-      const jpeg = await reduirePhoto(f, 2000);
+      const [jpeg] = await scanner([f]);
+      if (!jpeg) {
+        pieceRef.current.value = "";
+        return;
+      }
       const dt = new DataTransfer();
       dt.items.add(new File([jpeg], "piece-identite.jpg", { type: "image/jpeg" }));
       pieceRef.current.files = dt.files;
@@ -69,6 +74,7 @@ export function SignatureSurPlace({
         </label>
         <PadSignature nom="signatureVendeur" />
         <div className="flex flex-col gap-1">
+          {editeurScan}
           <input ref={pieceRef} type="file" name="piece" accept="image/*" capture="environment" hidden onChange={(e) => photoPiece(e.target.files)} />
           <button
             type="button"
