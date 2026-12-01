@@ -146,11 +146,19 @@ interface LigneStable {
   valeurs: (string | number)[];
 }
 
+// Date stockée comme vraie date Sheets (numéro de série, affiché jj/mm/aaaa) : c'est ce qui
+// permet de trier l'onglet chronologiquement — une date en texte « 05/12/2026 » se trierait
+// par jour avant le mois.
+function dateSerieSheets(d: Date) {
+  return Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86400000) + 25569;
+}
+
 // Écrit chaque ligne à sa position déjà connue (mise à jour en place, retrouvée via une
 // colonne technique cachée contenant l'id), ou l'ajoute à la fin si elle est nouvelle —
-// jamais de réordonnancement ni de suppression de ligne. Sert à synchroniser un tableau
-// qu'un tiers (le comptable) peut commenter dans Google Sheets, sans jamais faire dériver
-// un commentaire déjà posé sur une autre ligne que celle visée à l'origine.
+// jamais de suppression de ligne. Puis trie le tableau par date (colonne A, puis id = ordre
+// de saisie) avec le tri natif de Sheets, qui déplace les lignes entières : la colonne
+// technique et la colonne Statut de paiement tenue par le comptable (juste après) suivent
+// leur trajet, et la ligne est retrouvée par son id à la synchronisation suivante.
 async function synchroniserLignesStables(
   sheets: ReturnType<typeof google.sheets>,
   idFeuille: string,
@@ -188,6 +196,40 @@ async function synchroniserLignesStables(
       requestBody: { valueInputOption: "RAW", data },
     });
   }
+
+  const derniereLigne = prochaineLigneLibre - 1;
+  const sheetId = await idOngletExistant(sheets, idFeuille, titre);
+  if (sheetId === null || derniereLigne < premiereLigneDonnees) return;
+  const zone = {
+    sheetId,
+    startRowIndex: premiereLigneDonnees - 1,
+    endRowIndex: derniereLigne,
+    startColumnIndex: 0,
+    endColumnIndex: nbColonnesVisibles + 2, // colonnes visibles + technique + Statut de paiement
+  };
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: idFeuille,
+    requestBody: {
+      requests: [
+        {
+          repeatCell: {
+            range: { ...zone, endColumnIndex: 1 },
+            cell: { userEnteredFormat: { numberFormat: { type: "DATE", pattern: "dd/mm/yyyy" } } },
+            fields: "userEnteredFormat.numberFormat",
+          },
+        },
+        {
+          sortRange: {
+            range: zone,
+            sortSpecs: [
+              { dimensionIndex: 0, sortOrder: "ASCENDING" },
+              { dimensionIndex: nbColonnesVisibles, sortOrder: "ASCENDING" },
+            ],
+          },
+        },
+      ],
+    },
+  });
 }
 
 async function creerOnglet(
@@ -546,8 +588,6 @@ export async function synchroniserFraisProf(profId: string) {
     await creerOnglet(sheets, idFeuille, titre);
   }
 
-  const formatDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
-
   const premiereLigneDonnees = FRAIS_LIGNE_ENTETE + 1;
   const blocIdentite = [
     ["Fiche identité", ""],
@@ -585,8 +625,8 @@ export async function synchroniserFraisProf(profId: string) {
   const lignes: LigneStable[] = prof.trajets.map((t) => ({
     id: t.id,
     valeurs: t.supprimeLe
-      ? [formatDate(t.date), `${libelleMission(t.typeMission, t.precisionMission)} (supprimé)`, t.trajetNom, "", ""]
-      : [formatDate(t.date), libelleMission(t.typeMission, t.precisionMission), t.trajetNom, t.km, t.prix],
+      ? [dateSerieSheets(t.date), `${libelleMission(t.typeMission, t.precisionMission)} (supprimé)`, t.trajetNom, "", ""]
+      : [dateSerieSheets(t.date), libelleMission(t.typeMission, t.precisionMission), t.trajetNom, t.km, t.prix],
   }));
   await synchroniserLignesStables(sheets, idFeuille, titre, entete.length, FRAIS_LIGNE_ENTETE, lignes);
 
@@ -631,8 +671,6 @@ export async function synchroniserActiviteAccessoireProf(profId: string) {
     await creerOnglet(sheets, idFeuille, titre);
   }
 
-  const formatDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
-
   const entete = ["Date", "Type d'événement", "Durée"];
   // Colonnes A–C : écrites par l'appli ; D : identifiant technique (masqué) ; E : statut
   // de paiement, tenu par le comptable — l'appli n'en écrit que l'en-tête, jamais les lignes.
@@ -652,9 +690,9 @@ export async function synchroniserActiviteAccessoireProf(profId: string) {
   const lignes: LigneStable[] = activites.map((a) => ({
     id: a.id,
     valeurs: a.supprimeLe
-      ? [formatDate(a.date), `${a.typeEvenementNom} (supprimé)`, ""]
+      ? [dateSerieSheets(a.date), `${a.typeEvenementNom} (supprimé)`, ""]
       : [
-          formatDate(a.date),
+          dateSerieSheets(a.date),
           a.financementExceptionnel
             ? `${a.typeEvenementNom} — hors forfait (financement exceptionnel)`
             : a.horsForfait
