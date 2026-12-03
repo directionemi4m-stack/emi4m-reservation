@@ -52,7 +52,8 @@ describe("peutModifierDemande", () => {
   });
   it("refuse un collègue, et la direction connectée à la place du prof", () => {
     expect(peutModifierDemande({ id: "autre" }, d)).toBe(false);
-    expect(peutModifierDemande({ id: "moi", impersonation: { direction: "x" } }, d)).toBe(false);
+    // « Connecté en tant que » : la direction peut saisir et corriger la demande au nom du prof.
+    expect(peutModifierDemande({ id: "moi", impersonation: { direction: "x" } }, d)).toBe(true);
     expect(peutModifierDemande({ id: "moi" }, { ...d, auteurId: null })).toBe(false);
   });
 });

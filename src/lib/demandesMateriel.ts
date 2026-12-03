@@ -80,7 +80,7 @@ export function trierDemandes<T extends { urgence: Urgence; creeLe: Date }>(dema
 // Seule la personne qui a fait la demande la modifie, tant que la direction n'a pas décidé.
 // Ni un collègue, ni la direction, ni le mode « connecté en tant que ».
 export function peutModifierDemande(moi: { id: string; impersonation?: unknown }, d: { auteurId: string | null; statut: StatutDemande }) {
-  return !moi.impersonation && d.auteurId === moi.id && modifiableParProf(d.statut);
+  return d.auteurId === moi.id && modifiableParProf(d.statut);
 }
 
 // En cours d'abord (les plus urgentes en tête), puis commandées, puis reçues et refusées.

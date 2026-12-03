@@ -47,9 +47,7 @@ function rafraichir() {
 type Session = Awaited<ReturnType<typeof connecte>>;
 const peutModifier = (session: Session, d: { auteurId: string | null; statut: StatutDemande }) => peutModifierDemande(session.user, d);
 const refus = (session: Session, d: { auteurId: string | null }) =>
-  session.user.impersonation
-    ? "Impossible en mode « connecté en tant que » : seul le prof peut modifier sa demande."
-    : d.auteurId !== session.user.id
+  d.auteurId !== session.user.id
       ? "Seule la personne qui a fait cette demande peut la modifier."
       : "Cette demande a déjà été décidée : voyez avec la direction.";
 
@@ -67,7 +65,16 @@ function lireProposition(lien: string, prix: string, libelle: string): { erreur:
 }
 
 // Une demande urgente prévient la direction par mail, en plus de la notification.
-async function prevenirDirection(demande: { titre: string; urgence: Urgence; quantite: number }, auteur: { id: string; nom: string }, nouvelle: boolean) {
+async function prevenirDirection(demande: { titre: string; urgence: Urgence; quantite: number }, auteur: { id: string; nom: string }, nouvelle: boolean, saisiePar?: string) {
+  if (saisiePar) {
+    // Saisie par la direction elle-même : pas d'alerte urgente par mail, juste les autres comptes direction.
+    const autres = await db.user.findMany({ where: { role: "ADMIN", actif: true, id: { notIn: [auteur.id, saisiePar] } }, select: { id: true } });
+    await envoyerPush(
+      autres.map((d) => d.id),
+      { titre: "Demande de matériel", corps: `${auteur.nom} (saisie par la direction) : ${demande.titre}`, url: "/admin/materiel" }
+    ).catch((e) => console.error("Notification « demande de matériel » non envoyée :", e));
+    return;
+  }
   const direction = await db.user.findMany({ where: { role: "ADMIN", actif: true, id: { not: auteur.id } }, select: { id: true } });
   const urgence = INFOS_URGENCE[demande.urgence].libelle;
   await envoyerPush(
@@ -113,7 +120,9 @@ export async function enregistrerDemandeMateriel(_etat: EtatAction, fd: FormData
     return { succes: true, message: "Demande modifiée." };
   }
 
-  if (session.user.impersonation) return { succes: false, message: "Impossible en mode « connecté en tant que » : le prof fait sa demande lui-même." };
+  // En mode « connecté en tant que », la direction saisit la demande au nom du prof : elle
+  // est enregistrée à son nom, et la personne qui la saisit n'est pas notifiée d'elle-même.
+  const saisieDirection = session.user.impersonation?.direction;
   const liens = fd.getAll("pLien").map(String);
   const prix = fd.getAll("pPrix").map(String);
   const libelles = fd.getAll("pLibelle").map(String);
@@ -125,8 +134,9 @@ export async function enregistrerDemandeMateriel(_etat: EtatAction, fd: FormData
     propositions.push({ ...p, auteurId: session.user.id });
   }
   await db.demandeMateriel.create({ data: { ...donnees, auteurId: session.user.id, propositions: { create: propositions } } });
-  await prevenirDirection(donnees, { id: session.user.id, nom: session.user.name ?? "Un prof" }, true);
+  await prevenirDirection(donnees, { id: session.user.id, nom: session.user.name ?? "Un prof" }, true, saisieDirection?.id);
   rafraichir();
+  if (saisieDirection) return { succes: true, message: `Demande enregistrée au nom de ${session.user.name}.` };
   return { succes: true, message: donnees.urgence === "URGENTE" ? "Demande envoyée : la direction est prévenue de l'urgence." : "Demande envoyée à la direction." };
 }
 
