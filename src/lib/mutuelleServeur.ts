@@ -30,9 +30,11 @@ export { etatDossier };
 
 // Le document du dossier dans son état du moment : la demande de dispense (cochée, signée
 // ou non), ou le bulletin pré-rempli avec les signatures déjà posées. null sans bulletin.
-export async function documentDossier(id: string): Promise<{ pdf: Uint8Array; nomFichier: string } | null> {
-  const d = await db.dossierMutuelle.findUnique({ where: { id } });
-  if (!d || d.categorie === "RETRAITE") return null;
+export async function documentDossier(id: string, version?: "DISPENSE" | "AFFILIATION"): Promise<{ pdf: Uint8Array; nomFichier: string } | null> {
+  const trouve = await db.dossierMutuelle.findUnique({ where: { id } });
+  if (!trouve || trouve.categorie === "RETRAITE") return null;
+  // Version à imprimer demandée (bulletin ou dispense), quel que soit le choix enregistré.
+  const d = version && version !== (trouve.choix === "DISPENSE" ? "DISPENSE" : "AFFILIATION") ? { ...trouve, choix: version, salarieSigneLe: null, employeurSigneLe: null } : trouve;
   const signe = !!d.salarieSigneLe;
   if (d.choix === "DISPENSE") {
     const pdf = await genererDispense({
@@ -44,7 +46,7 @@ export async function documentDossier(id: string): Promise<{ pdf: Uint8Array; no
     return { pdf, nomFichier: nomFichierDocument(d, "DISPENSE", signe) };
   }
   // Signé à la main et redéposé : la signature de l'employeur se pose sur ce document-là.
-  const papier = d.salarieSigneLe
+  const papier = d.salarieSigneLe || version
     ? null
     : await db.pieceMutuelle.findFirst({ where: { dossierId: id, type: "DOCUMENT_SIGNE" }, orderBy: { deposeLe: "desc" }, select: { contenu: true } });
   const base = papier?.contenu ?? d.bulletinPdf;

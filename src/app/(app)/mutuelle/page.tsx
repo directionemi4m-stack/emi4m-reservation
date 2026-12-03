@@ -5,6 +5,7 @@ import { ChoixMutuelle } from "@/components/mutuelle/ChoixMutuelle";
 import { SignatureMutuelle } from "@/components/mutuelle/SignatureMutuelle";
 import { DepotPiece } from "@/components/mutuelle/DepotPiece";
 import { BadgeStatut } from "@/components/mutuelle/BadgeStatut";
+import { DepotPapier } from "@/components/mutuelle/DepotPapier";
 import { deposerPieceMutuelle, retirerPieceMutuelle } from "./actions";
 import { etatDossier } from "@/lib/mutuelleServeur";
 import { attendus, DATE_LIMITE_RETOUR, LIBELLE_PIECE, libelleMotif, signeSalarie, statut, type TypePiece } from "@/lib/mutuelle";
@@ -53,10 +54,7 @@ export default async function MaMutuellePage() {
   const lienPdf = `/api/mutuelle/document/${d.id}`;
   const signe = signeSalarie(etat);
   const papier = !d.salarieSigneLe && signe;
-  const types: TypePiece[] = [
-    ...(signe ? [] : (["DOCUMENT_SIGNE"] as TypePiece[])),
-    ...((dispense ? ["JUSTIFICATIF_DISPENSE", "AUTRE"] : ["RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"]) as TypePiece[]),
-  ];
+  const types: TypePiece[] = dispense ? ["JUSTIFICATIF_DISPENSE", "AUTRE"] : ["RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"];
   const bloque = !!session!.user.impersonation;
   const peutSigner = d.choix !== "A_DECIDER" && (dispense ? !!d.motifDispense : !!d.bulletinNomFichier);
 
@@ -89,26 +87,39 @@ export default async function MaMutuellePage() {
       </section>
 
       {!signe && (
-        <section className="flex flex-col gap-3 rounded-lg border-2 border-brand-accent/40 bg-white p-4 shadow-sm">
-          <h2 className="text-sm font-semibold text-brand-slate">1. Mon choix</h2>
-          <ChoixMutuelle choix={d.choix} motif={d.motifDispense} />
+        <section className="flex flex-col gap-2 rounded-lg bg-brand-accent/5 p-4 text-sm text-slate-700">
+          <p className="font-semibold text-brand-slate">Deux façons de rendre votre dossier, au choix :</p>
+          <p>
+            <a href="#appli" className="font-medium text-brand-accent underline">signer dans l&apos;appli</a>, avec le doigt, ou{" "}
+            <a href="#papier" className="font-medium text-brand-accent underline">déposer le document papier</a> que vous avez rempli et signé à la main.
+          </p>
         </section>
       )}
 
-      {!signe && d.choix !== "A_DECIDER" && (
-        <section className="flex flex-col gap-3 rounded-lg border-2 border-brand-accent/40 bg-white p-4 shadow-sm">
-          <h2 className="text-sm font-semibold text-brand-slate">2. Ma signature</h2>
-          {peutSigner ? (
-            <>
-              <SignatureMutuelle dispense={dispense} lienPdf={lienPdf} bloque={bloque} />
-              <p className="border-t border-slate-100 pt-2 text-xs text-slate-500">
-                Vous préférez signer à la main ? Ouvrez le document, imprimez-le, signez-le avec la mention « Lu et approuvé », puis déposez-le plus bas
-                (« {LIBELLE_PIECE.DOCUMENT_SIGNE} », en PDF ou en photographiant chaque page).
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-slate-600">Votre bulletin pré-rempli n&apos;est pas encore prêt : la direction va le déposer ici.</p>
+      {!signe && (
+        <section id="appli" className="flex scroll-mt-4 flex-col gap-4 rounded-lg border-2 border-brand-accent/40 bg-white p-4 shadow-sm">
+          <h2 className="text-base font-semibold text-brand-slate">Signer dans l&apos;appli</h2>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-slate-700">1. Mon choix</h3>
+            <ChoixMutuelle choix={d.choix} motif={d.motifDispense} />
+          </div>
+          {d.choix !== "A_DECIDER" && (
+            <div className="flex flex-col gap-2 border-t border-slate-100 pt-3">
+              <h3 className="text-sm font-semibold text-slate-700">2. Ma signature</h3>
+              {peutSigner ? (
+                <SignatureMutuelle dispense={dispense} lienPdf={lienPdf} bloque={bloque} />
+              ) : (
+                <p className="text-sm text-slate-600">Votre bulletin pré-rempli n&apos;est pas encore prêt : la direction va le déposer ici.</p>
+              )}
+            </div>
           )}
+        </section>
+      )}
+
+      {!signe && (
+        <section id="papier" className="flex scroll-mt-4 flex-col gap-3 rounded-lg border-2 border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="text-base font-semibold text-brand-slate">Ou : j&apos;ai rempli le document papier</h2>
+          <DepotPapier dossierId={d.id} choix={d.choix} aBulletin={!!d.bulletinNomFichier} />
         </section>
       )}
 

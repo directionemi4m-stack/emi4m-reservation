@@ -129,7 +129,7 @@ export function attendus(d: EtatDossier): Attendu[] {
   const a = (type: TypePiece): Attendu => ({ cle: type, libelle: LIBELLE_PIECE[type], fait: d.pieces.includes(type), type });
   if (d.choix === "DISPENSE") {
     return [
-      { cle: "motif", libelle: "Motif de dispense choisi", fait: !!d.motifDispense },
+      { cle: "motif", libelle: "Motif de dispense choisi", fait: !!d.motifDispense || d.pieces.includes("DOCUMENT_SIGNE") },
       { cle: "dispense", libelle: "Demande de dispense signée", fait: signeSalarie(d) },
       a("JUSTIFICATIF_DISPENSE"),
     ];

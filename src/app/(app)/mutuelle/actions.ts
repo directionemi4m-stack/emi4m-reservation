@@ -110,3 +110,28 @@ export async function retirerPieceMutuelle(fd: FormData) {
   if (p.driveFileId) await mettreALaCorbeilleDrive(p.driveFileId).catch(() => {});
   rafraichir();
 }
+
+// Le salarié a rempli et signé à la main le document imprimé (bulletin ou dispense) : il le
+// redépose (PDF ou photos de chaque page). Le dépôt vaut signature et enregistre son choix.
+export async function deposerDocumentPapier(_e: EtatAction, fd: FormData): Promise<EtatAction> {
+  const r = await monDossier();
+  if ("erreur" in r) return { succes: false, message: r.erreur };
+  const quoi = fd.get("quoi");
+  if (quoi !== "AFFILIATION" && quoi !== "DISPENSE") return { succes: false, message: "Indiquez s'il s'agit du bulletin ou de la demande de dispense." };
+  if (r.dossier.salarieSigneLe) return { succes: false, message: "Vous avez déjà signé dans l'appli : pour changer, prévenez la direction." };
+  const pdf = await scanEnPdf(fd, "fichiers");
+  if (!pdf) return { succes: false, message: "Ajoutez le PDF, ou photographiez chaque page." };
+  if ("erreur" in pdf) return { succes: false, message: pdf.erreur };
+  await db.dossierMutuelle.update({
+    where: { id: r.dossier.id },
+    data: { choix: quoi, motifDispense: quoi === "DISPENSE" ? r.dossier.motifDispense : null },
+  });
+  await enregistrerPiece({ dossierId: r.dossier.id, type: "DOCUMENT_SIGNE", pdf, deposeParId: r.session.user.id });
+  const direction = await db.user.findMany({ where: { role: "ADMIN", actif: true }, select: { id: true } });
+  await envoyerPush(
+    direction.map((u) => u.id),
+    { titre: "Mutuelle", corps: `${r.dossier.prenom} ${r.dossier.nom} a déposé ${quoi === "DISPENSE" ? "sa demande de dispense" : "son bulletin"} signé à la main.`, url: "/admin/mutuelle" }
+  );
+  rafraichir();
+  return { succes: true, message: "Document reçu, merci. Il vaut signature." };
+}

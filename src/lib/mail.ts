@@ -718,7 +718,7 @@ export async function envoyerMailRelanceMutuelle(params: {
   const { prof, reste, dateLimite, url } = params;
   const transport = creerTransporteur();
   const intro = `Votre dossier de mutuelle d'entreprise (APICIL, au 1er janvier 2027) n'est pas encore complet. Il manque :`;
-  const consigne = `Tout se fait depuis la page « Ma mutuelle » de l'appli, sur votre téléphone : vous pouvez signer avec le doigt et photographier vos documents. Merci de compléter votre dossier avant le ${dateLimite}.`;
+  const consigne = `Tout se fait depuis la page « Ma mutuelle » de l'appli, sur votre téléphone : vous pouvez signer avec le doigt, ou déposer le document papier que vous avez rempli et signé à la main (PDF ou photos), puis photographier vos justificatifs. Merci de compléter votre dossier avant le ${dateLimite}.`;
   await transport.sendMail({
     to: prof.email,
     from: process.env.EMAIL_FROM,
