@@ -1,0 +1,1 @@
+ALTER TYPE "TypePieceMutuelle" ADD VALUE 'DOCUMENT_SIGNE';

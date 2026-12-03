@@ -11,6 +11,7 @@ import { seancesSansAppel } from "@/lib/appelsServeur";
 import { joursFeries } from "@/lib/joursFeries";
 import { resumeSante } from "@/lib/santeTravailServeur";
 import { dateCourte, LIBELLE_TYPE_VISITE } from "@/lib/santeTravail";
+import { etatDossier, resteAFaireSalarie, statut as statutMutuelle } from "@/lib/mutuelle";
 
 export interface EtatTuile {
   statut?: string;
@@ -183,6 +184,25 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
   ]);
   const santeAFaire = sante ? sante.enRetard + sante.aConfirmer + sante.facturesEnRetard : 0;
 
+  // Mutuelle APICIL : ce qu'il me reste à fournir ; côté direction, les dossiers incomplets.
+  const champsMutuelle = {
+    categorie: true,
+    choix: true,
+    motifDispense: true,
+    bulletinNomFichier: true,
+    salarieSigneLe: true,
+    employeurSigneLe: true,
+    envoyeApicilLe: true,
+    pieces: { select: { type: true } },
+  } as const;
+  const [monDossierMutuelle, dossiersMutuelle] = await Promise.all([
+    db.dossierMutuelle.findUnique({ where: { userId }, select: champsMutuelle }),
+    estAdmin ? db.dossierMutuelle.findMany({ where: { categorie: "SALARIE" }, select: champsMutuelle }) : Promise.resolve([]),
+  ]);
+  const resteMutuelle = monDossierMutuelle ? resteAFaireSalarie(etatDossier(monDossierMutuelle)).length : 0;
+  const statutsMutuelle = dossiersMutuelle.map((d) => statutMutuelle(etatDossier(d)));
+  const mutuelleIncompletes = statutsMutuelle.filter((s) => !["COMPLET", "ENVOYE", "DISPENSE_COMPLETE"].includes(s)).length;
+
   return {
     "/planning": { statut: reservations ? `${pluriel(reservations, "réservation")} cette sem.` : "Voir les salles" },
     "/demandes": {
@@ -286,6 +306,14 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
     "/idees": { statut: mesIdees ? `${pluriel(mesIdees, "idée")} envoyée${mesIdees > 1 ? "s" : ""}` : "Proposer une idée" },
     "/admin/idees": ideesNouvelles ? { statut: `${ideesNouvelles} nouvelle${ideesNouvelles > 1 ? "s idées" : " idée"}`, pastille: ideesNouvelles } : { statut: "Rien de nouveau" },
     "/admin/contrats": { statut: contratsEnCours ? `${contratsEnCours} en cours de signature` : "Déposer un contrat" },
+    "/mutuelle": !monDossierMutuelle
+      ? { statut: "Pas de dossier" }
+      : resteMutuelle
+        ? { statut: `${pluriel(resteMutuelle, "chose")} à faire`, pastille: resteMutuelle }
+        : { statut: monDossierMutuelle.choix === "DISPENSE" ? "Dispense envoyée" : "Dossier rendu" },
+    "/admin/mutuelle": {
+      statut: dossiersMutuelle.length === 0 ? "Aucun dossier" : mutuelleIncompletes ? `${pluriel(mutuelleIncompletes, "dossier")} incomplet${mutuelleIncompletes > 1 ? "s" : ""}` : "Tout est complet",
+    },
     "/admin/documents": {
       statut: documentsActifs.length === 0 ? "Publier un document" : signaturesManquantes ? `${pluriel(signaturesManquantes, "signature")} en attente` : "Tout est signé",
     },

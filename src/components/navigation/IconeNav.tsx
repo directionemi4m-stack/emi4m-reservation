@@ -42,6 +42,7 @@ import {
   IconFileInvoice,
   IconUsers,
   IconStethoscope,
+  IconHeartHandshake,
 } from "@tabler/icons-react";
 import type { CleIcone, CouleurTuile } from "@/lib/navigation";
 
@@ -89,6 +90,7 @@ const ICONES: Record<CleIcone, typeof IconHome> = {
   bilan: IconChartBar,
   devis: IconFileInvoice,
   sante: IconStethoscope,
+  mutuelle: IconHeartHandshake,
 };
 
 // Pastille ronde colorée derrière l'icône, comme sur Home Assistant.

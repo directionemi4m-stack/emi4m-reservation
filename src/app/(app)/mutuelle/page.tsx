@@ -1,0 +1,180 @@
+import { IconCircleCheck, IconCircleDashed, IconFileTypePdf } from "@tabler/icons-react";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { ChoixMutuelle } from "@/components/mutuelle/ChoixMutuelle";
+import { SignatureMutuelle } from "@/components/mutuelle/SignatureMutuelle";
+import { DepotPiece } from "@/components/mutuelle/DepotPiece";
+import { BadgeStatut } from "@/components/mutuelle/BadgeStatut";
+import { deposerPieceMutuelle, retirerPieceMutuelle } from "./actions";
+import { etatDossier } from "@/lib/mutuelleServeur";
+import { attendus, DATE_LIMITE_RETOUR, LIBELLE_PIECE, libelleMotif, signeSalarie, statut, type TypePiece } from "@/lib/mutuelle";
+
+const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+
+// Mon dossier mutuelle (APICIL au 1er janvier 2027) : mon choix, ma signature, mes pièces.
+export default async function MaMutuellePage() {
+  const session = await auth();
+  const d = await db.dossierMutuelle.findUnique({
+    where: { userId: session!.user.id },
+    select: {
+      id: true,
+      categorie: true,
+      choix: true,
+      motifDispense: true,
+      bulletinNomFichier: true,
+      salarieSigneLe: true,
+      employeurSigneLe: true,
+      envoyeApicilLe: true,
+      pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, deposeParId: true }, orderBy: { deposeLe: "asc" } },
+    },
+  });
+
+  const entete = (
+    <div>
+      <h1 className="text-xl font-semibold text-brand-slate">Ma mutuelle</h1>
+      <p className="text-sm text-slate-500">
+        Nouvelle mutuelle d&apos;entreprise APICIL au 1er janvier 2027 : l&apos;ancienne s&apos;arrête le 31 décembre 2026 à minuit.
+      </p>
+    </div>
+  );
+  if (!d || d.categorie !== "SALARIE") {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col gap-4">
+        {entete}
+        <p className="rounded-lg bg-white p-4 text-sm text-slate-600 shadow-sm">Vous n&apos;avez pas de dossier mutuelle. Si c&apos;est une erreur, prévenez la direction.</p>
+      </div>
+    );
+  }
+
+  const etat = etatDossier(d);
+  const liste = attendus(etat);
+  const s = statut(etat);
+  const dispense = d.choix === "DISPENSE";
+  const lienPdf = `/api/mutuelle/document/${d.id}`;
+  const signe = signeSalarie(etat);
+  const papier = !d.salarieSigneLe && signe;
+  const types: TypePiece[] = [
+    ...(signe ? [] : (["DOCUMENT_SIGNE"] as TypePiece[])),
+    ...((dispense ? ["JUSTIFICATIF_DISPENSE", "AUTRE"] : ["RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"]) as TypePiece[]),
+  ];
+  const bloque = !!session!.user.impersonation;
+  const peutSigner = d.choix !== "A_DECIDER" && (dispense ? !!d.motifDispense : !!d.bulletinNomFichier);
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      {entete}
+
+      <section className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-brand-slate">Mon dossier</h2>
+          <BadgeStatut statut={s} />
+        </div>
+        <ul className="flex flex-col gap-1.5">
+          {d.choix === "A_DECIDER" && (
+            <li className="flex items-center gap-2 text-sm text-slate-700">
+              <IconCircleDashed size={18} className="shrink-0 text-amber-500" aria-hidden /> Choisir entre l&apos;affiliation et une dispense
+            </li>
+          )}
+          {liste.map((a) => (
+            <li key={a.cle} className={`flex items-center gap-2 text-sm ${a.fait ? "text-slate-500" : "text-slate-800"}`}>
+              {a.fait ? <IconCircleCheck size={18} className="shrink-0 text-status-dispo" aria-hidden /> : <IconCircleDashed size={18} className="shrink-0 text-amber-500" aria-hidden />}
+              {a.cle === "employeur" ? `${a.libelle} (la direction s'en charge)` : a.libelle}
+            </li>
+          ))}
+        </ul>
+        {s !== "COMPLET" && s !== "ENVOYE" && s !== "DISPENSE_COMPLETE" && (
+          <p className="text-xs text-slate-500">À compléter avant le {DATE_LIMITE_RETOUR}, pour que le dossier parte chez APICIL en décembre.</p>
+        )}
+        {s === "ENVOYE" && <p className="text-xs text-slate-500">Votre dossier est parti chez APICIL le {jour(d.envoyeApicilLe!)}. Votre carte de tiers payant vous sera envoyée.</p>}
+      </section>
+
+      {!signe && (
+        <section className="flex flex-col gap-3 rounded-lg border-2 border-brand-accent/40 bg-white p-4 shadow-sm">
+          <h2 className="text-sm font-semibold text-brand-slate">1. Mon choix</h2>
+          <ChoixMutuelle choix={d.choix} motif={d.motifDispense} />
+        </section>
+      )}
+
+      {!signe && d.choix !== "A_DECIDER" && (
+        <section className="flex flex-col gap-3 rounded-lg border-2 border-brand-accent/40 bg-white p-4 shadow-sm">
+          <h2 className="text-sm font-semibold text-brand-slate">2. Ma signature</h2>
+          {peutSigner ? (
+            <>
+              <SignatureMutuelle dispense={dispense} lienPdf={lienPdf} bloque={bloque} />
+              <p className="border-t border-slate-100 pt-2 text-xs text-slate-500">
+                Vous préférez signer à la main ? Ouvrez le document, imprimez-le, signez-le avec la mention « Lu et approuvé », puis déposez-le plus bas
+                (« {LIBELLE_PIECE.DOCUMENT_SIGNE} », en PDF ou en photographiant chaque page).
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-slate-600">Votre bulletin pré-rempli n&apos;est pas encore prêt : la direction va le déposer ici.</p>
+          )}
+        </section>
+      )}
+
+      {signe && (
+        <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-4 shadow-sm">
+          <div>
+            <p className="text-sm font-semibold text-brand-slate">{dispense ? `Dispense : ${libelleMotif(d.motifDispense)}` : "Affiliation à la mutuelle APICIL"}</p>
+            <p className="text-xs text-slate-500">
+              {papier ? "Signé à la main et déposé" : `Signé le ${jour(d.salarieSigneLe!)}`}
+              {!dispense && (d.employeurSigneLe ? `, et par l'employeur le ${jour(d.employeurSigneLe)}` : ", en attente de la signature de l'employeur")}. Pour changer, prévenez la direction.
+            </p>
+          </div>
+          {!(papier && dispense) && (
+            <a href={lienPdf} target="_blank" rel="noopener" className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+              <IconFileTypePdf size={14} aria-hidden /> {dispense ? "Ma demande signée" : "Mon bulletin signé"}
+            </a>
+          )}
+        </section>
+      )}
+
+      {d.choix !== "A_DECIDER" && (
+        <section className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-sm">
+          <h2 className="text-sm font-semibold text-brand-slate">{signe ? "Mes documents" : "3. Mes documents"}</h2>
+          <p className="text-xs text-slate-500">
+            {dispense
+              ? "Joignez l'attestation de votre mutuelle ou de l'autre employeur (nature de la couverture, date de fin s'il y en a une)."
+              : "Joignez votre RIB et votre attestation de droits ameli (ameli.fr, rubrique Mes attestations). Pour couvrir votre conjoint ou vos enfants, ou prendre une option, demandez le volet 2 à la direction."}{" "}
+            Vous pouvez photographier le document : la page est repérée et redressée automatiquement.
+          </p>
+          {d.pieces.length > 0 && (
+            <ul className="flex flex-col divide-y divide-slate-100">
+              {d.pieces.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm text-slate-800">{p.type === "AUTRE" && p.libelle ? p.libelle : LIBELLE_PIECE[p.type]}</p>
+                    <p className="text-xs text-slate-500">Déposé le {jour(p.deposeLe)}{p.deposeParId !== session!.user.id ? " par la direction" : ""}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <a href={`/api/mutuelle/pieces/${p.id}`} target="_blank" rel="noopener" className="text-xs text-brand-accent underline">
+                      Voir
+                    </a>
+                    {p.deposeParId === session!.user.id && (
+                      <form action={retirerPieceMutuelle}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <button type="submit" className="text-xs text-slate-500 underline hover:text-status-occupee">
+                          Retirer
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <DepotPiece action={deposerPieceMutuelle} types={types} />
+        </section>
+      )}
+
+      <section className="rounded-lg bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
+        <p className="font-semibold text-slate-700">Bon à savoir</p>
+        <p>
+          Cotisation de base : 0,97 % du plafond de la Sécurité sociale, soit 39,53 € par mois, dont au moins la moitié payée par l&apos;école. Conjoint,
+          enfants (gratuit à partir du 3e) et options facultatives sont à votre charge.
+        </p>
+        <p className="mt-1">Vos documents ne sont visibles que par vous et la direction.</p>
+      </section>
+    </div>
+  );
+}

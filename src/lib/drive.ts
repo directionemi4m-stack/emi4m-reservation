@@ -990,3 +990,50 @@ export async function ecrireTableauMateriel(lignes: LigneTableauMateriel[], resu
   });
   return fichier;
 }
+
+// --- Mutuelle APICIL 2027 ---
+
+// « Mutuelle APICIL 2027 / 02_Salaries / BETHOUX_Stéphanie / RIB_BETHOUX_Stéphanie.pdf », dans
+// le Drive de la direction (non partagé : RIB, attestations, données de santé). Un fichier
+// déjà déposé est remplacé sur place.
+export async function deposerFichierMutuelle(params: {
+  dossiers: string[]; // sous-dossiers sous « Mutuelle APICIL 2027 »
+  nomFichier: string;
+  contenu: Uint8Array;
+  mimeType: string;
+  fichierExistantId?: string | null;
+}): Promise<{ id: string; url: string } | null> {
+  const client = await creerClientDrive();
+  if (!client) return null;
+  const { drive } = client;
+  const media = () => ({ mimeType: params.mimeType, body: Readable.from(Buffer.from(params.contenu)) });
+  if (params.fichierExistantId) {
+    try {
+      const { data } = await drive.files.update({
+        fileId: params.fichierExistantId,
+        requestBody: { name: params.nomFichier },
+        media: media(),
+        fields: "id, webViewLink, trashed",
+      });
+      if (!data.trashed) return { id: data.id!, url: data.webViewLink ?? "" };
+    } catch (erreur) {
+      console.error("Fichier mutuelle introuvable dans le Drive, nouveau dépôt :", erreur);
+    }
+  }
+  let parent = await dossierRacineParNom(drive, "Mutuelle APICIL 2027");
+  for (const nom of params.dossiers) parent = await dossierProfId(drive, parent, nom);
+  const { data } = await drive.files.create({
+    requestBody: { name: params.nomFichier, parents: [parent] },
+    media: media(),
+    fields: "id, webViewLink",
+  });
+  return { id: data.id!, url: data.webViewLink ?? "" };
+}
+
+// Lien du dossier « Mutuelle APICIL 2027 » (créé au besoin), pour l'ouvrir depuis l'appli.
+export async function lienDossierMutuelle(): Promise<string | null> {
+  const client = await creerClientDrive();
+  if (!client) return null;
+  const id = await dossierRacineParNom(client.drive, "Mutuelle APICIL 2027");
+  return `https://drive.google.com/drive/folders/${id}`;
+}

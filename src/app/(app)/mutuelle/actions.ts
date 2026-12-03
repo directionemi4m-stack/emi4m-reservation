@@ -1,0 +1,112 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { lireSignature } from "@/lib/bulletinsCham";
+import { MAIL_DIRECTION } from "@/lib/clesServeur";
+import { mettreALaCorbeilleDrive } from "@/lib/drive";
+import { estMotif, estTypePiece, VERSION_BULLETIN, VERSION_DISPENSE } from "@/lib/mutuelle";
+import { archiverDocument, enregistrerPiece } from "@/lib/mutuelleServeur";
+import { envoyerPush } from "@/lib/push";
+import { scanEnPdf } from "@/lib/scanEnPdf";
+
+export type EtatAction = { succes: boolean; message?: string };
+
+async function monDossier() {
+  const session = await auth();
+  if (!session?.user) return { erreur: "Non connecté." } as const;
+  const dossier = await db.dossierMutuelle.findUnique({ where: { userId: session.user.id } });
+  if (!dossier || dossier.categorie !== "SALARIE") return { erreur: "Vous n'avez pas de dossier mutuelle." } as const;
+  return { session, dossier } as const;
+}
+
+function rafraichir() {
+  revalidatePath("/mutuelle");
+  revalidatePath("/admin/mutuelle");
+  revalidatePath("/accueil");
+}
+
+// Affiliation ou dispense (avec son motif) : modifiable tant que rien n'est signé.
+export async function choisirMutuelle(_e: EtatAction, fd: FormData): Promise<EtatAction> {
+  const r = await monDossier();
+  if ("erreur" in r) return { succes: false, message: r.erreur };
+  const choix = fd.get("choix");
+  const motif = fd.get("motif");
+  if (choix !== "AFFILIATION" && choix !== "DISPENSE") return { succes: false, message: "Choisissez l'affiliation ou la dispense." };
+  if (choix === "DISPENSE" && !estMotif(motif)) return { succes: false, message: "Choisissez le motif de la dispense." };
+  if (r.dossier.salarieSigneLe) return { succes: false, message: "Vous avez déjà signé : pour changer, prévenez la direction." };
+  await db.dossierMutuelle.update({
+    where: { id: r.dossier.id },
+    data: { choix, motifDispense: choix === "DISPENSE" ? (motif as never) : null },
+  });
+  rafraichir();
+  return { succes: true, message: choix === "DISPENSE" ? "Dispense choisie. Relisez la demande, puis signez." : "Affiliation choisie. Relisez votre bulletin, puis signez." };
+}
+
+// Signature au doigt du bulletin d'affiliation (page 4, cadre « Salarié(e) ») ou de la
+// demande de dispense.
+export async function signerMutuelle(_e: EtatAction, fd: FormData): Promise<EtatAction> {
+  const r = await monDossier();
+  if ("erreur" in r) return { succes: false, message: r.erreur };
+  const { session, dossier } = r;
+  if (session.user.impersonation) return { succes: false, message: "Signature impossible en mode « connecté en tant que » : seul le salarié peut signer." };
+  if (session.user.email === MAIL_DIRECTION) return { succes: false, message: "Le compte partagé de la direction ne signe pas." };
+  if (dossier.salarieSigneLe) return { succes: true, message: "Vous avez déjà signé." };
+  if (dossier.choix === "A_DECIDER") return { succes: false, message: "Choisissez d'abord l'affiliation ou la dispense." };
+  if (dossier.choix === "DISPENSE" && !dossier.motifDispense) return { succes: false, message: "Choisissez d'abord le motif de la dispense." };
+  if (dossier.choix === "AFFILIATION" && !dossier.bulletinPdf) return { succes: false, message: "Votre bulletin n'est pas encore prêt : la direction va le déposer." };
+  if (fd.get("lu") !== "on") return { succes: false, message: "Cochez « Lu et approuvé »." };
+  const signature = lireSignature(String(fd.get("signature") ?? ""));
+  if (!signature) return { succes: false, message: "Signez dans le cadre, avec le doigt ou la souris." };
+
+  const { count } = await db.dossierMutuelle.updateMany({
+    where: { id: dossier.id, salarieSigneLe: null, choix: dossier.choix },
+    data: {
+      salarieSignature: Uint8Array.from(signature),
+      salarieSigneLe: new Date(),
+      salarieVersion: dossier.choix === "DISPENSE" ? VERSION_DISPENSE : VERSION_BULLETIN,
+    },
+  });
+  if (count === 0) return { succes: false, message: "Votre dossier a changé entre-temps : rechargez la page." };
+  const range = await archiverDocument(dossier.id);
+  const direction = await db.user.findMany({ where: { role: "ADMIN", actif: true }, select: { id: true } });
+  await envoyerPush(
+    direction.map((u) => u.id),
+    {
+      titre: "Mutuelle",
+      corps: `${dossier.prenom} ${dossier.nom} a signé ${dossier.choix === "DISPENSE" ? "sa demande de dispense" : "son bulletin d'affiliation"}.`,
+      url: "/admin/mutuelle",
+    }
+  );
+  rafraichir();
+  return { succes: true, message: `Merci, c'est signé.${range ? "" : " (La copie sera rangée dans le Drive un peu plus tard.)"}` };
+}
+
+// Dépôt d'une pièce (RIB, attestation ameli, justificatif…) : un PDF, ou des photos passées
+// au scanner, réunies en un PDF.
+export async function deposerPieceMutuelle(_e: EtatAction, fd: FormData): Promise<EtatAction> {
+  const r = await monDossier();
+  if ("erreur" in r) return { succes: false, message: r.erreur };
+  const type = fd.get("type");
+  if (!estTypePiece(type)) return { succes: false, message: "Choisissez le type de document." };
+  const libelle = String(fd.get("libelle") ?? "").trim().slice(0, 60);
+  if (type === "AUTRE" && !libelle) return { succes: false, message: "Précisez de quel document il s'agit." };
+  const pdf = await scanEnPdf(fd, "fichiers");
+  if (!pdf) return { succes: false, message: "Ajoutez un PDF ou des photos." };
+  if ("erreur" in pdf) return { succes: false, message: pdf.erreur };
+  await enregistrerPiece({ dossierId: r.dossier.id, type, libelle, pdf, deposeParId: r.session.user.id });
+  rafraichir();
+  return { succes: true, message: "Document reçu, merci." };
+}
+
+// Le salarié peut retirer une pièce qu'il a lui-même déposée (erreur de fichier).
+export async function retirerPieceMutuelle(fd: FormData) {
+  const r = await monDossier();
+  if ("erreur" in r) return;
+  const p = await db.pieceMutuelle.findUnique({ where: { id: String(fd.get("id") ?? "") }, select: { id: true, dossierId: true, deposeParId: true, driveFileId: true } });
+  if (!p || p.dossierId !== r.dossier.id || p.deposeParId !== r.session.user.id) return;
+  await db.pieceMutuelle.delete({ where: { id: p.id } });
+  if (p.driveFileId) await mettreALaCorbeilleDrive(p.driveFileId).catch(() => {});
+  rafraichir();
+}

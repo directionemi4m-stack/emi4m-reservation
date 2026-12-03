@@ -117,6 +117,8 @@ model User {
   demandesMateriel     DemandeMateriel[]     @relation("DemandesMateriel")
   propositionsMateriel PropositionMateriel[] @relation("PropositionsMateriel")
   suiviSante           SalarieSante?         @relation("SuiviSante")
+  dossierMutuelle      DossierMutuelle?      @relation("DossierMutuelle")
+  piecesMutuelle       PieceMutuelle[]       @relation("PiecesMutuelleDeposees")
 }
 
 // Lien à usage unique envoyé par email pour définir ou réinitialiser le mot de
@@ -1780,4 +1782,106 @@ model FactureSante {
   creeLe          DateTime  @default(now())
 
   @@index([anneeCotisation])
+}
+
+// --- Mutuelle d'entreprise (APICIL, au 1er janvier 2027) ---
+
+enum CategorieMutuelle {
+  SALARIE
+  RETRAITE // ancien salarié parti en retraite : information loi Évin, pas d'affiliation
+}
+
+enum ChoixMutuelle {
+  A_DECIDER // pas encore de réponse : affiliation par défaut, sauf dispense
+  AFFILIATION
+  DISPENSE
+}
+
+enum MotifDispenseMutuelle {
+  COLLECTIF_AUTRE
+  AGENT_PUBLIC
+  C2S
+  CONTRAT_INDIVIDUEL
+  TEMPS_PARTIEL
+  CDD_COURT
+}
+
+enum TypePieceMutuelle {
+  DOCUMENT_SIGNE // bulletin ou dispense imprimé, signé à la main, redéposé
+  RIB
+  ATTESTATION_AMELI
+  JUSTIFICATIF_DISPENSE
+  VOLET_2 // extension ayants droit, options facultatives
+  AUTRE
+}
+
+// Le dossier mutuelle d'un salarié (ou d'un retraité, pour le suivi loi Évin). Le bulletin
+// pré-rempli vient du courtier ; la signature du salarié (et celle de l'employeur, pour un
+// bulletin) y est apposée par l'appli. Données de santé et bancaires : direction seule, et
+// chaque salarié pour son propre dossier.
+model DossierMutuelle {
+  id                 String                 @id @default(cuid())
+  userId             String?                @unique
+  user               User?                  @relation("DossierMutuelle", fields: [userId], references: [id], onDelete: SetNull)
+  nom                String
+  prenom             String
+  categorie          CategorieMutuelle      @default(SALARIE)
+  ordre              Int                    @default(0)
+  choix              ChoixMutuelle          @default(A_DECIDER)
+  motifDispense      MotifDispenseMutuelle?
+  situation          String? // note de la direction (jamais montrée au salarié)
+  bulletinPdf        Bytes? // bulletin d'affiliation pré-rempli
+  bulletinNomFichier String?
+  salarieSignature   Bytes?
+  salarieSigneLe     DateTime?
+  salarieVersion     String? // version du document signé (bulletin ou dispense)
+  employeurSignature Bytes?
+  employeurNom       String? // « Nicolas Bercovitz, directeur, par délégation de la présidente »
+  employeurSigneLe   DateTime?
+  documentDriveId    String? // bulletin ou dispense signé, rangé dans le Drive
+  documentUrl        String?
+  relanceLe          DateTime?
+  envoyeApicilLe     DateTime?              @db.Date
+  departRetraiteLe   DateTime?              @db.Date // retraités : délai de 6 mois pour la loi Évin
+  informeLe          DateTime?              @db.Date
+  pieces             PieceMutuelle[]
+  creeLe             DateTime               @default(now())
+  majLe              DateTime               @updatedAt
+
+  @@index([categorie, ordre])
+}
+
+// Une pièce déposée (RIB, attestation…), gardée dans l'appli et copiée dans le Drive.
+model PieceMutuelle {
+  id          String            @id @default(cuid())
+  dossierId   String
+  dossier     DossierMutuelle   @relation(fields: [dossierId], references: [id], onDelete: Cascade)
+  type        TypePieceMutuelle
+  libelle     String? // pour « Autre »
+  contenu     Bytes
+  mimeType    String
+  nomFichier  String
+  driveFileId String?
+  driveUrl    String?
+  deposeLe    DateTime          @default(now())
+  deposeParId String?
+  deposePar   User?             @relation("PiecesMutuelleDeposees", fields: [deposeParId], references: [id], onDelete: SetNull)
+
+  @@index([dossierId])
+}
+
+// Les pièces à réunir côté employeur (demande d'adhésion signée, SIRENE…), cochées par la
+// direction, avec un fichier facultatif.
+model EtapeMutuelle {
+  cle         String    @id
+  libelle     String
+  detail      String?
+  ordre       Int
+  faitLe      DateTime?
+  commentaire String?
+  contenu     Bytes?
+  mimeType    String?
+  nomFichier  String?
+  driveFileId String?
+  driveUrl    String?
 }

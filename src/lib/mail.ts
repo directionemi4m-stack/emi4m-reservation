@@ -707,3 +707,39 @@ export async function envoyerMailConvocationVisite(params: {
   });
   if (resultat.rejected.filter(Boolean).length > 0) throw new Error(`Adresse refusée : ${salarie.email}`);
 }
+
+// Mutuelle APICIL : rappel au salarié de ce qui manque encore à son dossier.
+export async function envoyerMailRelanceMutuelle(params: {
+  prof: { prenom: string; email: string };
+  reste: string[];
+  dateLimite: string;
+  url: string;
+}) {
+  const { prof, reste, dateLimite, url } = params;
+  const transport = creerTransporteur();
+  const intro = `Votre dossier de mutuelle d'entreprise (APICIL, au 1er janvier 2027) n'est pas encore complet. Il manque :`;
+  const consigne = `Tout se fait depuis la page « Ma mutuelle » de l'appli, sur votre téléphone : vous pouvez signer avec le doigt et photographier vos documents. Merci de compléter votre dossier avant le ${dateLimite}.`;
+  await transport.sendMail({
+    to: prof.email,
+    from: process.env.EMAIL_FROM,
+    replyTo: EMAIL_DIRECTION,
+    subject: "Rappel : votre dossier mutuelle APICIL",
+    text: `Bonjour ${prof.prenom},
+
+${intro}
+${reste.map((r) => `- ${r}`).join("\n")}
+
+${consigne}
+
+${url}
+
+Direction EMI4M`,
+    html: htmlLienMotDePasse({
+      titre: "Votre dossier mutuelle",
+      intro: `Bonjour ${h(prof.prenom)},<br><br>${h(intro)}<ul>${reste.map((r) => `<li>${h(r)}</li>`).join("")}</ul>${h(consigne)}`,
+      url,
+      libelleBouton: "Compléter mon dossier",
+      mention: "",
+    }),
+  });
+}
