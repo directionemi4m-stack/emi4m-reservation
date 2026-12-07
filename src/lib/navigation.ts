@@ -78,6 +78,10 @@ export interface LienNav {
   couleur: CouleurTuile;
   externe?: boolean; // ouvert dans un nouvel onglet (ex. dossier Google Drive)
   sousLiens?: LienNav[]; // regroupement (cf. GroupeNav)
+  // Page personnelle d'un salarié dont la direction a sa propre version (« Ma mutuelle » et
+  // « Mutuelle ») : masquée pour la direction, qui n'a plus deux tuiles pour un même sujet.
+  // (Le compte direction est partagé : il n'a ni bulletins, ni mutuelle, ni demandes.)
+  perso?: boolean;
 }
 
 export interface GroupeNav extends LienNav {
@@ -105,6 +109,7 @@ export interface SectionNav {
   titre: string;
   liens: LienNav[];
   direction?: boolean; // réservée à la direction
+  titreDirection?: string; // titre vu par la direction quand ses pages personnelles sont masquées
 }
 
 // Tuiles qui regroupent plusieurs pages : elles ouvrent une petite page de choix, avec les
@@ -115,6 +120,7 @@ export const MES_DEMANDES: GroupeNav = {
   icone: "demandes",
   couleur: "bleu",
   description: "Salles, matériel, idées",
+  perso: true, // direction : À traiter, Matériel demandé, Idées des profs
   sousLiens: [
     { href: "/demandes", label: "Salles", icone: "porte", couleur: "bleu" },
     { href: "/materiel", label: "Matériel", icone: "materiel", couleur: "orange" },
@@ -128,6 +134,7 @@ export const MON_DOSSIER: GroupeNav = {
   icone: "dossier",
   couleur: "cyan",
   description: "Fiche, contrats, mutuelle, paie",
+  perso: true, // direction : Contrats profs, Mutuelle, Bulletins de paie
   sousLiens: [
     { href: "/frais/identite", label: "Ma fiche", icone: "fiche", couleur: "cyan" },
     { href: "/contrats", label: "Mes contrats", icone: "contrat", couleur: "indigo" },
@@ -164,6 +171,7 @@ export const SECTIONS: SectionNav[] = [
   },
   {
     titre: "Frais et dossier",
+    titreDirection: "Frais des profs",
     liens: [
       { href: "/frais", label: "Frais km", icone: "voiture", couleur: "ambre" },
       { href: "/activite-accessoire", label: "Activité acc.", icone: "musique", couleur: "orange" },
@@ -255,8 +263,15 @@ export const BARRE_MOBILE: LienNav[] = [
   { href: "/menu", label: "Plus", icone: "plus", couleur: "neutre" },
 ];
 
+// Rubriques et tuiles d'un utilisateur. La direction n'a pas les pages personnelles qui
+// doublent les siennes ; une rubrique qui se retrouve vide disparaît, et « Frais et
+// dossier » devient « Frais des profs » (elle y choisit le prof dont elle gère les frais).
 export function sectionsPour(estAdmin: boolean): SectionNav[] {
-  return SECTIONS.filter((s) => !s.direction || estAdmin);
+  if (!estAdmin) return SECTIONS.filter((s) => !s.direction);
+  return SECTIONS.map((s) => {
+    const liens = s.liens.filter((l) => !l.perso);
+    return { ...s, titre: liens.length < s.liens.length ? (s.titreDirection ?? s.titre) : s.titre, liens };
+  }).filter((s) => s.liens.length > 0);
 }
 
 // Lien actif : la page elle-même ou l'une de ses sous-pages, en retenant le lien le plus

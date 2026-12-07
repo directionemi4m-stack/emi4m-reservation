@@ -32,6 +32,19 @@ describe("sectionsPour", () => {
     expect(sectionsPour(true).some((s) => s.direction)).toBe(true);
   });
 
+  it("la direction n'a pas deux tuiles pour un même sujet", () => {
+    const direction = sectionsPour(true).flatMap((s) => s.liens.map((l) => l.href));
+    expect(direction).not.toContain("/mon-dossier");
+    expect(direction).not.toContain("/mes-demandes");
+    expect(direction).toContain("/admin/mutuelle");
+    expect(direction).toContain("/frais"); // elle y choisit le prof dont elle gère les frais
+    expect(sectionsPour(true).map((s) => s.titre)).toContain("Frais des profs");
+    // Un prof garde tout.
+    const prof = sectionsPour(false).flatMap((s) => s.liens.map((l) => l.href));
+    expect(prof).toEqual(expect.arrayContaining(["/mon-dossier", "/mes-demandes"]));
+    expect(sectionsPour(false).map((s) => s.titre)).toContain("Frais et dossier");
+  });
+
   it("chaque page n'apparaît qu'une fois", () => {
     const hrefs = SECTIONS.flatMap((s) => s.liens.flatMap((l) => [l.href, ...(l.sousLiens ?? []).map((x) => x.href)]));
     expect(new Set(hrefs).size).toBe(hrefs.length);
