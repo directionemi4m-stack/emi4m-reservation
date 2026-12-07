@@ -119,6 +119,7 @@ model User {
   suiviSante           SalarieSante?         @relation("SuiviSante")
   dossierMutuelle      DossierMutuelle?      @relation("DossierMutuelle")
   piecesMutuelle       PieceMutuelle[]       @relation("PiecesMutuelleDeposees")
+  bulletinsPaie        BulletinPaie[]        @relation("BulletinsPaie")
 }
 
 // Lien à usage unique envoyé par email pour définir ou réinitialiser le mot de
@@ -1884,4 +1885,29 @@ model EtapeMutuelle {
   nomFichier  String?
   driveFileId String?
   driveUrl    String?
+}
+
+// Bulletins de paie des salariés : archive centralisée (un bulletin = un salarié, un mois).
+// Un bulletin importé sans salarié ou sans mois reconnu attend d'être attribué par la
+// direction. Le salarié voit les siens ; la direction voit tout et peut les envoyer par mail.
+model BulletinPaie {
+  id          String    @id @default(cuid())
+  salarieId   String?
+  salarie     User?     @relation("BulletinsPaie", fields: [salarieId], references: [id], onDelete: SetNull)
+  nom         String?   // nom et prénom au moment de l'attribution (gardés si le compte disparaît)
+  prenom      String?
+  mois        DateTime? @db.Date // 1er jour du mois de paie
+  contenu     Bytes
+  nomFichier  String
+  pages       Int       @default(1)
+  empreinte   String    @unique // SHA-256 du PDF : un même bulletin n'est jamais importé deux fois
+  source      String?   // fichier d'origine de l'import
+  driveFileId String?
+  driveUrl    String?
+  envoyeLe    DateTime?
+  envoyeA     String?
+  creeLe      DateTime  @default(now())
+
+  @@index([mois])
+  @@index([salarieId, mois])
 }

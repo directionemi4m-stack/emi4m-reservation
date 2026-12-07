@@ -50,7 +50,8 @@ export type CleIcone =
   | "sante"
   | "reglement"
   | "projet"
-  | "mutuelle";
+  | "mutuelle"
+  | "paie";
 
 export interface LienNav {
   href: string;
@@ -87,6 +88,7 @@ export const SECTIONS: SectionNav[] = [
       { href: "/frais/identite", label: "Ma fiche", icone: "fiche", couleur: "ambre" },
       { href: "/contrats", label: "Mes contrats", icone: "contrat", couleur: "neutre" },
       { href: "/mutuelle", label: "Ma mutuelle", icone: "mutuelle", couleur: "neutre" },
+      { href: "/paie", label: "Mes bulletins de paie", icone: "paie", couleur: "neutre" },
     ],
   },
   {
@@ -120,6 +122,7 @@ export const SECTIONS: SectionNav[] = [
       { href: "/admin/contrats", label: "Contrats profs", icone: "contrat", couleur: "neutre" },
       { href: "/admin/sante", label: "Visites médicales", icone: "sante", couleur: "neutre" },
       { href: "/admin/mutuelle", label: "Mutuelle", icone: "mutuelle", couleur: "neutre" },
+      { href: "/admin/paie", label: "Bulletins de paie", icone: "paie", couleur: "neutre" },
       { href: "/admin/idees", label: "Idées des profs", icone: "idee", couleur: "ambre" },
       { href: "/admin/conventions", label: "Conventions", icone: "convention", couleur: "bleu" },
       { href: "/admin/parametres/profs", label: "Profs", icone: "profs", couleur: "neutre" },

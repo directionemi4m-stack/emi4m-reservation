@@ -1003,6 +1003,15 @@ export async function deposerFichierMutuelle(params: {
   mimeType: string;
   fichierExistantId?: string | null;
 }): Promise<{ id: string; url: string } | null> {
+  return deposerSousRacine("Mutuelle APICIL 2027", params);
+}
+
+// Un fichier rangé sous un dossier racine retrouvé par son nom (créé au besoin), dans des
+// sous-dossiers créés au besoin. Un fichier déjà déposé est remplacé sur place.
+async function deposerSousRacine(
+  racine: string,
+  params: { dossiers: string[]; nomFichier: string; contenu: Uint8Array; mimeType: string; fichierExistantId?: string | null }
+): Promise<{ id: string; url: string } | null> {
   const client = await creerClientDrive();
   if (!client) return null;
   const { drive } = client;
@@ -1017,10 +1026,10 @@ export async function deposerFichierMutuelle(params: {
       });
       if (!data.trashed) return { id: data.id!, url: data.webViewLink ?? "" };
     } catch (erreur) {
-      console.error("Fichier mutuelle introuvable dans le Drive, nouveau dépôt :", erreur);
+      console.error(`Fichier « ${racine} » introuvable dans le Drive, nouveau dépôt :`, erreur);
     }
   }
-  let parent = await dossierRacineParNom(drive, "Mutuelle APICIL 2027");
+  let parent = await dossierRacineParNom(drive, racine);
   for (const nom of params.dossiers) parent = await dossierProfId(drive, parent, nom);
   const { data } = await drive.files.create({
     requestBody: { name: params.nomFichier, parents: [parent] },
@@ -1036,4 +1045,20 @@ export async function lienDossierMutuelle(): Promise<string | null> {
   if (!client) return null;
   const id = await dossierRacineParNom(client.drive, "Mutuelle APICIL 2027");
   return `https://drive.google.com/drive/folders/${id}`;
+}
+
+// --- Bulletins de paie ---
+
+const RACINE_PAIE = "Bulletins de paie";
+
+// « Bulletins de paie / 2026 / 2026-11 / Bulletin_paie_2026-11_RIVAL_Jeanne.pdf », dans le Drive
+// de la direction (non partagé).
+export async function deposerBulletinPaie(params: { annee: string; mois: string; nomFichier: string; contenu: Uint8Array; fichierExistantId?: string | null }) {
+  return deposerSousRacine(RACINE_PAIE, { dossiers: [params.annee, params.mois], nomFichier: params.nomFichier, contenu: params.contenu, mimeType: "application/pdf", fichierExistantId: params.fichierExistantId });
+}
+
+export async function lienDossierPaie(): Promise<string | null> {
+  const client = await creerClientDrive();
+  if (!client) return null;
+  return `https://drive.google.com/drive/folders/${await dossierRacineParNom(client.drive, RACINE_PAIE)}`;
 }

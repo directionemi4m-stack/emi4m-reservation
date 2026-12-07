@@ -743,3 +743,26 @@ Direction EMI4M`,
     }),
   });
 }
+
+// Bulletin de paie envoyé par la direction au salarié, en pièce jointe.
+export async function envoyerMailBulletinPaie(params: { salarie: { prenom: string; email: string }; libelleMois: string; url: string; pdf: Uint8Array; nomFichier: string }) {
+  const { salarie, libelleMois, url, pdf, nomFichier } = params;
+  const transport = creerTransporteur();
+  const consigne = "Il est joint à ce mail. Vous retrouvez aussi tous vos bulletins dans l'appli, page « Mes bulletins de paie ».";
+  const resultat = await transport.sendMail({
+    to: salarie.email,
+    from: process.env.EMAIL_FROM,
+    replyTo: EMAIL_DIRECTION,
+    subject: `Votre bulletin de paie de ${libelleMois}`,
+    text: `Bonjour ${salarie.prenom},\n\nVoici votre bulletin de paie de ${libelleMois}.\n\n${consigne}\n\n${url}\n\nLa direction de l'EMI4M`,
+    html: htmlLienMotDePasse({
+      titre: "Votre bulletin de paie",
+      intro: `Bonjour ${h(salarie.prenom)},<br><br>Voici votre bulletin de paie de ${h(libelleMois)}.<br><br>${h(consigne)}`,
+      url,
+      libelleBouton: "Mes bulletins de paie",
+      mention: "Document personnel : ne le transférez pas.",
+    }),
+    attachments: [{ filename: nomFichier, content: Buffer.from(pdf), contentType: "application/pdf" }],
+  });
+  if (resultat.rejected.filter(Boolean).length > 0) throw new Error(`Adresse refusée : ${salarie.email}`);
+}

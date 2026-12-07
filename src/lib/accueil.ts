@@ -12,6 +12,7 @@ import { joursFeries } from "@/lib/joursFeries";
 import { resumeSante } from "@/lib/santeTravailServeur";
 import { dateCourte, LIBELLE_TYPE_VISITE } from "@/lib/santeTravail";
 import { etatDossier, resteAFaireSalarie, statut as statutMutuelle } from "@/lib/mutuelle";
+import { libelleMois } from "@/lib/paie";
 
 export interface EtatTuile {
   statut?: string;
@@ -203,6 +204,13 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
   const statutsMutuelle = dossiersMutuelle.map((d) => statutMutuelle(etatDossier(d)));
   const mutuelleIncompletes = statutsMutuelle.filter((s) => !["COMPLET", "ENVOYE", "DISPENSE_COMPLETE"].includes(s)).length;
 
+  // Bulletins de paie : mon dernier bulletin ; côté direction, ceux à attribuer et le dernier mois importé.
+  const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie] = await Promise.all([
+    db.bulletinPaie.findFirst({ where: { salarieId: userId, mois: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }),
+    estAdmin ? db.bulletinPaie.count({ where: { OR: [{ salarieId: null }, { mois: null }] } }) : Promise.resolve(0),
+    estAdmin ? db.bulletinPaie.findFirst({ where: { mois: { not: null }, salarieId: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }) : Promise.resolve(null),
+  ]);
+
   return {
     "/planning": { statut: reservations ? `${pluriel(reservations, "réservation")} cette sem.` : "Voir les salles" },
     "/demandes": {
@@ -311,6 +319,10 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
       : resteMutuelle
         ? { statut: `${pluriel(resteMutuelle, "chose")} à faire`, pastille: resteMutuelle }
         : { statut: monDossierMutuelle.choix === "DISPENSE" ? "Dispense envoyée" : "Dossier rendu" },
+    "/paie": { statut: monDernierBulletin?.mois ? `Dernier : ${libelleMois(monDernierBulletin.mois)}` : "Aucun bulletin" },
+    "/admin/paie": bulletinsAAttribuer
+      ? { statut: `${pluriel(bulletinsAAttribuer, "bulletin")} à attribuer`, pastille: bulletinsAAttribuer }
+      : { statut: dernierMoisPaie?.mois ? `Dernier : ${libelleMois(dernierMoisPaie.mois)}` : "Importer les bulletins" },
     "/admin/mutuelle": {
       statut: dossiersMutuelle.length === 0 ? "Aucun dossier" : mutuelleIncompletes ? `${pluriel(mutuelleIncompletes, "dossier")} incomplet${mutuelleIncompletes > 1 ? "s" : ""}` : "Tout est complet",
     },
