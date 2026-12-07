@@ -95,12 +95,39 @@ const ICONES: Record<CleIcone, typeof IconHome> = {
   paie: IconReportMoney,
 };
 
-// Pastille ronde colorée derrière l'icône, comme sur Home Assistant.
+// Pastille ronde colorée derrière l'icône, comme sur Home Assistant. Classes écrites en
+// entier (Tailwind ne repère que les noms complets).
 export const STYLE_ROND: Record<CouleurTuile, string> = {
-  bleu: "bg-sky-100 text-sky-700",
-  vert: "bg-emerald-100 text-emerald-700",
-  ambre: "bg-amber-100 text-amber-700",
+  bleu: "bg-sky-100 text-sky-600",
+  vert: "bg-emerald-100 text-emerald-600",
+  ambre: "bg-amber-100 text-amber-600",
+  jaune: "bg-yellow-100 text-yellow-600",
+  orange: "bg-orange-100 text-orange-600",
+  rouge: "bg-red-100 text-red-600",
+  rose: "bg-pink-100 text-pink-600",
+  fuchsia: "bg-fuchsia-100 text-fuchsia-600",
+  violet: "bg-violet-100 text-violet-600",
+  indigo: "bg-indigo-100 text-indigo-600",
+  cyan: "bg-cyan-100 text-cyan-600",
+  turquoise: "bg-teal-100 text-teal-600",
   neutre: "bg-slate-100 text-slate-600",
+};
+
+// L'icône seule, dans sa couleur (menu latéral, barre du bas).
+export const STYLE_ICONE: Record<CouleurTuile, string> = {
+  bleu: "text-sky-600",
+  vert: "text-emerald-600",
+  ambre: "text-amber-600",
+  jaune: "text-yellow-600",
+  orange: "text-orange-600",
+  rouge: "text-red-600",
+  rose: "text-pink-600",
+  fuchsia: "text-fuchsia-600",
+  violet: "text-violet-600",
+  indigo: "text-indigo-600",
+  cyan: "text-cyan-600",
+  turquoise: "text-teal-600",
+  neutre: "text-slate-500",
 };
 
 export function IconeNav({ cle, taille = 20, className }: { cle: CleIcone; taille?: number; className?: string }) {

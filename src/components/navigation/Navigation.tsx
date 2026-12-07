@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IconLogout } from "@tabler/icons-react";
 import { BARRE_MOBILE, lienActif, sectionsPour, type LienNav } from "@/lib/navigation";
-import { IconeNav, STYLE_ROND } from "@/components/navigation/IconeNav";
+import { IconeNav, STYLE_ICONE, STYLE_ROND } from "@/components/navigation/IconeNav";
 
-const ACCUEIL: LienNav = { href: "/accueil", label: "Accueil", icone: "accueil", couleur: "neutre" };
+const ACCUEIL: LienNav = { href: "/accueil", label: "Accueil", icone: "accueil", couleur: "indigo" };
 
 // Menu latéral sur ordinateur : les mêmes rubriques que la page d'accueil, toujours visibles.
 export function MenuLateral({ estAdmin, deconnexion }: { estAdmin: boolean; deconnexion: () => Promise<void> }) {
@@ -30,7 +30,7 @@ export function MenuLateral({ estAdmin, deconnexion }: { estAdmin: boolean; deco
       >
         <span
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-            estActif ? STYLE_ROND[l.couleur] : "text-slate-500"
+            estActif ? STYLE_ROND[l.couleur] : STYLE_ICONE[l.couleur]
           }`}
         >
           <IconeNav cle={l.icone} taille={18} />
@@ -92,7 +92,7 @@ export function BarreMobile() {
             >
               <span
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
-                  estActif ? STYLE_ROND[l.couleur] : ""
+                  estActif ? STYLE_ROND[l.couleur] : STYLE_ICONE[l.couleur]
                 }`}
               >
                 <IconeNav cle={l.icone} taille={20} />
