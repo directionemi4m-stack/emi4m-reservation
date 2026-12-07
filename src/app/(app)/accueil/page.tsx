@@ -9,10 +9,10 @@ export default async function AccueilPage() {
   const userId = session!.user.id;
   const estAdmin = session!.user.role === "ADMIN" && !session!.user.impersonation;
 
-  const [moi, etats] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { prenom: true } }),
-    etatsAccueil(userId, estAdmin),
-  ]);
+  // Les lignes d'état des tuiles (une quarantaine de lectures) arrivent dans un second
+  // temps : les tuiles s'affichent tout de suite, leurs états les complètent ensuite.
+  const etats = etatsAccueil(userId, estAdmin);
+  const moi = await db.user.findUnique({ where: { id: userId }, select: { prenom: true } });
 
   const date = new Date().toLocaleDateString("fr-FR", {
     weekday: "long",
@@ -33,7 +33,7 @@ export default async function AccueilPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{section.titre}</h2>
           <GrilleTuiles>
             {section.liens.map((lien) => (
-              <Tuile key={lien.href} lien={lien} {...etats[lien.href]} />
+              <Tuile key={lien.href} lien={lien} etat={etats.then((e) => e[lien.href])} />
             ))}
           </GrilleTuiles>
         </section>

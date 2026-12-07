@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
       // cette limite couvre le corps multipart entier, pas juste le fichier.
       bodySizeLimit: "11mb",
     },
+    // Une page préparée à l'avance (souris posée sur un lien, doigt sur une tuile) reste
+    // utilisable 30 secondes au lieu de 5 minutes : assez pour le clic qui suit, sans jamais
+    // montrer des données vieilles de plusieurs minutes.
+    staleTimes: { static: 30 },
   },
   async redirects() {
     return [{ source: "/reglement-interieur", destination: "/documents-ecole/reglement-interieur", permanent: false }];

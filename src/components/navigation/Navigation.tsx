@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { IconLogout } from "@tabler/icons-react";
 import { BARRE_MOBILE, lienActif, sectionsPour, type LienNav } from "@/lib/navigation";
 import { IconeNav, STYLE_ICONE, STYLE_ROND } from "@/components/navigation/IconeNav";
+import { LienRapide } from "@/components/navigation/LienRapide";
 
 const ACCUEIL: LienNav = { href: "/accueil", label: "Accueil", icone: "accueil", couleur: "indigo" };
 
@@ -18,7 +19,7 @@ export function MenuLateral({ estAdmin, deconnexion }: { estAdmin: boolean; deco
   const lien = (l: LienNav) => {
     const estActif = l.href === actif;
     return (
-      <Link
+      <LienRapide
         key={l.href}
         href={l.href}
         target={l.externe ? "_blank" : undefined}
@@ -36,7 +37,7 @@ export function MenuLateral({ estAdmin, deconnexion }: { estAdmin: boolean; deco
           <IconeNav cle={l.icone} taille={18} />
         </span>
         <span className="truncate">{l.label}</span>
-      </Link>
+      </LienRapide>
     );
   };
 
@@ -82,7 +83,7 @@ export function BarreMobile() {
         {BARRE_MOBILE.map((l) => {
           const estActif = l.href === actif;
           return (
-            <Link
+            <LienRapide
               key={l.href}
               href={l.href}
               aria-current={estActif ? "page" : undefined}
@@ -98,7 +99,7 @@ export function BarreMobile() {
                 <IconeNav cle={l.icone} taille={20} />
               </span>
               {l.label}
-            </Link>
+            </LienRapide>
           );
         })}
       </div>

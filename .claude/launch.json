@@ -18,6 +18,14 @@
         "dev:test"
       ],
       "port": 3001
+    },
+    {
+      "name": "copie-de-test-prod",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/prod-test.mjs"
+      ],
+      "port": 3002
     }
   ]
 }
