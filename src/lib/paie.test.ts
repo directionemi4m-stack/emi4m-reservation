@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleMois, decouper, libelleMois, lireCleMois, moisDepuisTexte, moisPrecedent, nomFichierBulletin, parAnnee, trouverSalarie } from "./paie";
+import { cleMois, decouper, identiteDansTexte, libelleMois, lireCleMois, moisDepuisTexte, moisPrecedent, nomFichierBulletin, parAnnee, trouverSalarie } from "./paie";
 
 const salaries = [
   { id: "j", nom: "Rival", prenom: "Jeanne" },
@@ -65,8 +65,35 @@ describe("découpage d'un PDF du mois", () => {
   });
 
   it("scan sans texte : un seul morceau, attribué d'après le nom du fichier s'il est fourni", () => {
-    expect(decouper(["", ""], salaries)).toEqual([{ pages: [0, 1], salarie: null, mois: null }]);
+    expect(decouper(["", ""], salaries)).toEqual([{ pages: [0, 1], salarie: null, mois: null, matricule: null, nom: null, prenom: null }]);
     expect(decouper([""], salaries, { salarie: salaries[0] })[0].salarie?.id).toBe("j");
+  });
+
+  const page = (matricule: string, qui: string, mois = "11") => `Période du 01/${mois}/26 au 30/${mois}/26\nMatricule ${matricule}Ancienneté 2 an(s)\nEmploi Professeur\n${qui}\n8 rue de l'école`;
+
+  it("le bulletin d'une personne sans compte (ancien salarié) n'est jamais collé à celui d'un autre", () => {
+    const m = decouper([page("0068", "M BERCOVITZ NICOLAS"), page("0065", "M BARADEL ROBIN"), page("0065", "M BARADEL ROBIN"), page("0006", "Mme RIVAL Jeanne")], salaries);
+    expect(m.map((x) => [x.salarie?.id ?? null, x.nom, x.prenom, x.pages])).toEqual([
+      ["n", "BERCOVITZ", "Nicolas", [0]],
+      [null, "BARADEL", "Robin", [1, 2]],
+      ["j", "RIVAL", "Jeanne", [3]],
+    ]);
+  });
+
+  it("le matricule retrouve un salarié dont le nom a changé ou est mal écrit", () => {
+    const appris = decouper([page("0063", "Mme RIVAL Jeanne", "10")], salaries).at(0)!;
+    expect(appris.matricule).toBe("0063");
+    const m = decouper([page("0063", "Mme RIVALLE Jeane")], salaries, { parMatricule: new Map([["0063", salaries[0]]]) });
+    expect(m[0].salarie?.id).toBe("j");
+    // Dans un même fichier, le matricule appris sur une page sert pour les autres.
+    const m2 = decouper([page("0063", "Mme RIVALLE Jeane", "10"), page("0063", "Mme RIVAL Jeanne")], salaries);
+    expect(m2.map((x) => x.salarie?.id)).toEqual(["j", "j"]);
+  });
+
+  it("nom de l'en-tête : majuscules = nom, le reste = prénom", () => {
+    expect(identiteDansTexte("Mme BETHOUX Stéphanie\nRésidence des prés")).toEqual({ matricule: null, nom: "BETHOUX", prenom: "Stéphanie" });
+    expect(identiteDansTexte("M CORDIER MARIE FRANCE")).toMatchObject({ nom: "CORDIER", prenom: "Marie France" });
+    expect(identiteDansTexte("MAIRIE DE LANS EN VERCORS").nom).toBeNull();
   });
 });
 

@@ -29,30 +29,47 @@ async function textesDesPages(octets: Uint8Array): Promise<string[]> {
 }
 
 export interface ResultatImport {
-  crees: number;
+  crees: number; // rangés au nom d'un salarié de l'appli
+  anciens: number; // rangés au nom lu sur le bulletin (personne sans compte dans l'appli)
+  remplaces: number; // nouvelle version d'un bulletin déjà archivé (V2, bulletin corrigé)
   aAttribuer: number;
   doublons: number;
 }
 
+// Matricules déjà connus de l'archive : un salarié dont le nom change reste reconnu.
+async function matriculesConnus(salaries: Salarie[]) {
+  const lignes = await db.bulletinPaie.findMany({ where: { matricule: { not: null }, salarieId: { not: null } }, distinct: ["matricule"], orderBy: { creeLe: "desc" }, select: { matricule: true, salarieId: true } });
+  const parMatricule = new Map<string, Salarie>();
+  for (const l of lignes) {
+    const s = salaries.find((x) => x.id === l.salarieId);
+    if (s) parMatricule.set(l.matricule!, s);
+  }
+  return parMatricule;
+}
+
 // Un PDF reçu : un bulletin, ou tous les bulletins du mois à la suite. Chaque bulletin est
 // rattaché au salarié et au mois lus dans le texte (à défaut : le nom du fichier, et le mois
-// indiqué à l'import). Ce qui n'est pas reconnu attend d'être attribué par la direction.
-export async function importerPdf(params: { octets: Uint8Array; nomFichier: string; moisParDefaut: Date | null }): Promise<ResultatImport> {
+// indiqué à l'import) ; un ancien salarié sans compte est rangé au nom lu sur son bulletin.
+// Un bulletin déjà archivé pour la même personne et le même mois est remplacé par le
+// nouveau (version corrigée). Ce qui n'est pas reconnu attend d'être attribué.
+export async function importerPdf(params: { octets: Uint8Array; nomFichier: string; moisParDefaut: Date | null; parMatricule?: Map<string, Salarie> }): Promise<ResultatImport> {
   const { octets, nomFichier, moisParDefaut } = params;
   const source = await PDFDocument.load(Uint8Array.from(octets), { ignoreEncryption: true });
   const nbPages = source.getPageCount();
   const salaries: Salarie[] = await salariesPaie();
   let textes = await textesDesPages(octets);
   if (textes.length !== nbPages) textes = Array.from({ length: nbPages }, () => "");
-  const morceaux = decouper(textes, salaries, { salarie: trouverSalarieDansNom(nomFichier, salaries) });
+  const parMatricule = params.parMatricule ?? (await matriculesConnus(salaries));
+  const morceaux = decouper(textes, salaries, { salarie: trouverSalarieDansNom(nomFichier, salaries), parMatricule });
   const empreinteFichier = sha256(octets);
-  const resultat: ResultatImport = { crees: 0, aAttribuer: 0, doublons: 0 };
+  const resultat: ResultatImport = { crees: 0, anciens: 0, remplaces: 0, aAttribuer: 0, doublons: 0 };
 
   for (const m of morceaux) {
     const entier = m.pages.length === nbPages;
     // Un même fichier réimporté donne les mêmes empreintes : jamais de doublon.
     const empreinte = entier ? empreinteFichier : `${empreinteFichier}:${m.pages.join(",")}`;
-    if (await db.bulletinPaie.findUnique({ where: { empreinte }, select: { id: true } })) {
+    // Déjà importé, tel quel ou comme ancienne version d'un bulletin depuis corrigé.
+    if (await db.bulletinPaie.findFirst({ where: { OR: [{ empreinte }, { empreintesRemplacees: { has: empreinte } }] }, select: { id: true } })) {
       resultat.doublons++;
       continue;
     }
@@ -64,32 +81,48 @@ export async function importerPdf(params: { octets: Uint8Array; nomFichier: stri
     }
     const mois = m.mois ?? moisParDefaut;
     const salarie = m.salarie ? salaries.find((s) => s.id === m.salarie!.id)! : null;
-    const b = await db.bulletinPaie.create({
-      data: {
-        salarieId: salarie?.id ?? null,
-        nom: salarie?.nom ?? null,
-        prenom: salarie?.prenom ?? null,
-        mois,
-        contenu,
-        nomFichier: nomFichierBulletin(salarie, mois),
-        pages: m.pages.length,
-        empreinte,
-        source: nomFichier.slice(0, 200),
-      },
-      select: { id: true },
-    });
-    if (salarie && mois) {
-      resultat.crees++;
+    const qui = salarie ? { nom: salarie.nom, prenom: salarie.prenom } : m.nom ? { nom: m.nom, prenom: m.prenom ?? "" } : null;
+    const donnees = {
+      salarieId: salarie?.id ?? null,
+      nom: qui?.nom ?? null,
+      prenom: qui?.prenom ?? null,
+      matricule: m.matricule,
+      mois,
+      contenu,
+      nomFichier: nomFichierBulletin(qui, mois),
+      pages: m.pages.length,
+      empreinte,
+      source: nomFichier.slice(0, 200),
+    };
+    // Nouvelle version d'un bulletin déjà archivé : même personne, même mois.
+    const ancien =
+      qui && mois
+        ? await db.bulletinPaie.findFirst({
+            where: { mois, ...(salarie ? { salarieId: salarie.id } : m.matricule ? { salarieId: null, matricule: m.matricule } : { salarieId: null, nom: qui.nom, prenom: qui.prenom }) },
+            select: { id: true, empreinte: true },
+          })
+        : null;
+    const b = ancien
+      ? await db.bulletinPaie.update({
+          where: { id: ancien.id },
+          data: { ...donnees, envoyeLe: null, envoyeA: null, empreintesRemplacees: { push: ancien.empreinte } },
+          select: { id: true },
+        })
+      : await db.bulletinPaie.create({ data: donnees, select: { id: true } });
+    if (qui && mois) {
+      if (ancien) resultat.remplaces++;
+      else if (salarie) resultat.crees++;
+      else resultat.anciens++;
       await archiverBulletin(b.id);
     } else resultat.aAttribuer++;
   }
   return resultat;
 }
 
-// Copie dans le Drive (« Bulletins de paie / 2026 / 2026-11 »), une fois le salarié et le mois connus.
+// Copie dans le Drive (« Bulletins de paie / 2026 / 2026-11 »), une fois la personne et le mois connus.
 export async function archiverBulletin(id: string): Promise<boolean> {
-  const b = await db.bulletinPaie.findUnique({ where: { id }, select: { contenu: true, nomFichier: true, mois: true, salarieId: true, driveFileId: true } });
-  if (!b?.mois || !b.salarieId) return false;
+  const b = await db.bulletinPaie.findUnique({ where: { id }, select: { contenu: true, nomFichier: true, mois: true, nom: true, driveFileId: true } });
+  if (!b?.mois || !b.nom) return false;
   try {
     const depot = await deposerBulletinPaie({
       annee: String(b.mois.getUTCFullYear()),

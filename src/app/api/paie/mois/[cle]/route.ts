@@ -13,7 +13,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cle
   const { cle } = await params;
   const mois = lireCleMois(cle);
   if (!mois) return new NextResponse("Introuvable.", { status: 404 });
-  const bulletins = await db.bulletinPaie.findMany({ where: { mois, salarieId: { not: null } }, orderBy: [{ nom: "asc" }, { prenom: "asc" }], select: { contenu: true, nomFichier: true } });
+  const bulletins = await db.bulletinPaie.findMany({ where: { mois, nom: { not: null } }, orderBy: [{ nom: "asc" }, { prenom: "asc" }], select: { contenu: true, nomFichier: true } });
   if (!bulletins.length) return new NextResponse("Aucun bulletin pour ce mois.", { status: 404 });
   const zip = creerZip(bulletins.map((b) => ({ chemin: b.nomFichier, contenu: b.contenu })));
   return new NextResponse(Buffer.from(zip), {

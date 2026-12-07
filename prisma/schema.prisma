@@ -1894,13 +1894,15 @@ model BulletinPaie {
   id          String    @id @default(cuid())
   salarieId   String?
   salarie     User?     @relation("BulletinsPaie", fields: [salarieId], references: [id], onDelete: SetNull)
-  nom         String?   // nom et prénom au moment de l'attribution (gardés si le compte disparaît)
+  nom         String?   // nom et prénom du salarié (lus sur le bulletin pour un ancien salarié sans compte)
   prenom      String?
+  matricule   String?   // matricule de paie lu sur le bulletin : retrouve le salarié si son nom change
   mois        DateTime? @db.Date // 1er jour du mois de paie
   contenu     Bytes
   nomFichier  String
   pages       Int       @default(1)
   empreinte   String    @unique // SHA-256 du PDF : un même bulletin n'est jamais importé deux fois
+  empreintesRemplacees String[] @default([]) // versions précédentes remplacées : jamais réimportées par-dessus
   source      String?   // fichier d'origine de l'import
   driveFileId String?
   driveUrl    String?
@@ -1910,4 +1912,5 @@ model BulletinPaie {
 
   @@index([mois])
   @@index([salarieId, mois])
+  @@index([nom, prenom])
 }

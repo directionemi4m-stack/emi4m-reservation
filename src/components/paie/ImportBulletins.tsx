@@ -40,8 +40,8 @@ export function ImportBulletins({ moisParDefaut }: { moisParDefaut: string }) {
       <div>
         <h2 className="text-sm font-semibold text-brand-slate">Importer des bulletins</h2>
         <p className="text-xs text-slate-500">
-          Un PDF par salarié, ou un seul PDF avec tous les bulletins du mois : l&apos;appli le découpe et reconnaît chaque salarié et le mois. Ce
-          qu&apos;elle ne reconnaît pas vous attend dans « À attribuer ».
+          Un PDF par salarié, ou un seul PDF avec tous les bulletins du mois : l&apos;appli le découpe et reconnaît chaque salarié et le mois. Une
+          nouvelle version (V2, bulletin corrigé) remplace l&apos;ancienne. Ce qu&apos;elle ne reconnaît pas vous attend dans « À attribuer ».
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">

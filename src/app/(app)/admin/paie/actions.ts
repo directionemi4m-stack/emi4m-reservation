@@ -38,6 +38,8 @@ export async function importerBulletins(_e: EtatAction, fd: FormData): Promise<E
     rafraichir();
     const morceaux = [
       r.crees && `${r.crees} bulletin${r.crees > 1 ? "s" : ""} rangé${r.crees > 1 ? "s" : ""}`,
+      r.anciens && `${r.anciens} d'ancien${r.anciens > 1 ? "s" : ""} salarié${r.anciens > 1 ? "s" : ""}, rangé${r.anciens > 1 ? "s" : ""} à leur nom`,
+      r.remplaces && `${r.remplaces} remplacé${r.remplaces > 1 ? "s" : ""} par cette nouvelle version`,
       r.aAttribuer && `${r.aAttribuer} à attribuer`,
       r.doublons && `${r.doublons} déjà dans l'archive`,
     ].filter(Boolean);

@@ -12,23 +12,34 @@ const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month:
 const champs = { id: true, mois: true, nom: true, prenom: true, salarieId: true, pages: true, source: true, driveUrl: true, envoyeLe: true, envoyeA: true, salarie: { select: { email: true } } } as const;
 
 // Bulletins de paie : import des PDF du cabinet, archive par mois et par salarié, envoi par mail.
-export default async function PaiePage({ searchParams }: { searchParams: Promise<{ mois?: string; salarie?: string }> }) {
+export default async function PaiePage({ searchParams }: { searchParams: Promise<{ mois?: string; salarie?: string; ancien?: string }> }) {
   const sp = await searchParams;
-  const [salaries, aAttribuer, moisDispo, lienDrive] = await Promise.all([
+  const [salaries, aAttribuer, moisDispo, anciens, lienDrive] = await Promise.all([
     salariesPaie(),
-    db.bulletinPaie.findMany({ where: { OR: [{ salarieId: null }, { mois: null }] }, orderBy: { creeLe: "desc" }, select: champs }),
-    db.bulletinPaie.findMany({ where: { mois: { not: null }, salarieId: { not: null } }, distinct: ["mois"], orderBy: { mois: "desc" }, select: { mois: true } }),
+    db.bulletinPaie.findMany({ where: { OR: [{ nom: null }, { mois: null }] }, orderBy: { creeLe: "desc" }, select: champs }),
+    db.bulletinPaie.findMany({ where: { mois: { not: null }, nom: { not: null } }, distinct: ["mois"], orderBy: { mois: "desc" }, select: { mois: true } }),
+    // Anciens salariés sans compte dans l'appli : rangés au nom lu sur leurs bulletins.
+    db.bulletinPaie.findMany({ where: { salarieId: null, nom: { not: null }, mois: { not: null } }, distinct: ["nom", "prenom"], orderBy: [{ nom: "asc" }, { prenom: "asc" }], select: { nom: true, prenom: true } }),
     lienDossierPaie().catch(() => null),
   ]);
   const listeSalaries = salaries.map((s) => ({ id: s.id, nom: `${s.nom.toUpperCase()} ${s.prenom}${s.actif ? "" : " (ancien)"}` }));
+  const requeteAncien = (a: { nom: string | null; prenom: string | null }) => `ancien=${encodeURIComponent(`${a.nom}|${a.prenom ?? ""}`)}`;
+  const personnes = [
+    ...listeSalaries.map((s) => ({ requete: `salarie=${s.id}`, nom: s.nom })),
+    ...anciens.map((a) => ({ requete: requeteAncien(a), nom: `${a.nom!.toUpperCase()} ${a.prenom ?? ""} (ancien, sans compte)` })),
+  ].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   const salarie = sp.salarie ? salaries.find((s) => s.id === sp.salarie) : undefined;
-  const mois = salarie ? null : (lireCleMois(sp.mois) ?? moisDispo[0]?.mois ?? null);
+  const [ancienNom, ancienPrenom] = (sp.ancien ?? "").split("|");
+  const ancien = !salarie && ancienNom ? { nom: ancienNom, prenom: ancienPrenom ?? "" } : undefined;
+  const mois = salarie || ancien ? null : (lireCleMois(sp.mois) ?? moisDispo[0]?.mois ?? null);
 
   const bulletins = salarie
     ? await db.bulletinPaie.findMany({ where: { salarieId: salarie.id, mois: { not: null } }, orderBy: { mois: "desc" }, select: champs })
-    : mois
-      ? await db.bulletinPaie.findMany({ where: { mois, salarieId: { not: null } }, orderBy: [{ nom: "asc" }, { prenom: "asc" }], select: champs })
-      : [];
+    : ancien
+      ? await db.bulletinPaie.findMany({ where: { salarieId: null, nom: ancien.nom, prenom: ancien.prenom, mois: { not: null } }, orderBy: { mois: "desc" }, select: champs })
+      : mois
+        ? await db.bulletinPaie.findMany({ where: { mois, nom: { not: null } }, orderBy: [{ nom: "asc" }, { prenom: "asc" }], select: champs })
+        : [];
   const sansBulletin = mois ? salaries.filter((s) => s.actif && !bulletins.some((b) => b.salarieId === s.id)) : [];
 
   const ligne = (b: (typeof bulletins)[number], titre: string) => (
@@ -114,9 +125,9 @@ export default async function PaiePage({ searchParams }: { searchParams: Promise
 
       <ChoixVue
         mois={moisDispo.map((m) => ({ cle: cleMois(m.mois!), libelle: libelleMoisMaj(m.mois!) }))}
-        salaries={listeSalaries}
+        personnes={personnes}
         moisChoisi={mois ? cleMois(mois) : ""}
-        salarieChoisi={salarie?.id ?? ""}
+        personneChoisie={salarie ? `salarie=${salarie.id}` : ancien ? requeteAncien(ancien) : ""}
       />
 
       {mois && (
@@ -131,18 +142,19 @@ export default async function PaiePage({ searchParams }: { searchParams: Promise
               </a>
             )}
           </div>
-          <ul className="mt-2 flex flex-col divide-y divide-slate-100">{bulletins.map((b) => ligne(b, `${b.nom?.toUpperCase()} ${b.prenom}`))}</ul>
+          <ul className="mt-2 flex flex-col divide-y divide-slate-100">{bulletins.map((b) => ligne(b, `${b.nom?.toUpperCase()} ${b.prenom ?? ""}${b.salarieId ? "" : " (ancien, sans compte)"}`))}</ul>
           {sansBulletin.length > 0 && bulletins.length > 0 && (
             <p className="mt-2 text-xs text-slate-500">Sans bulletin ce mois-ci : {sansBulletin.map((s) => `${s.prenom} ${s.nom}`).join(", ")}.</p>
           )}
         </section>
       )}
 
-      {salarie && (
+      {(salarie || ancien) && (
         <section className="rounded-lg bg-white p-4 shadow-sm">
           <h2 className="text-base font-semibold text-brand-slate">
-            {salarie.nom.toUpperCase()} {salarie.prenom} · {bulletins.length} bulletin{bulletins.length > 1 ? "s" : ""}
+            {(salarie ?? ancien)!.nom.toUpperCase()} {(salarie ?? ancien)!.prenom} · {bulletins.length} bulletin{bulletins.length > 1 ? "s" : ""}
           </h2>
+          {ancien && <p className="text-xs text-slate-500">Ancien salarié sans compte dans l&apos;appli.</p>}
           {parAnnee(bulletins).map(([annee, liste]) => (
             <div key={annee} className="mt-3">
               <h3 className="text-xs font-semibold uppercase text-slate-500">{annee}</h3>
@@ -153,7 +165,7 @@ export default async function PaiePage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {!mois && !salarie && aAttribuer.length === 0 && (
+      {!mois && !salarie && !ancien && aAttribuer.length === 0 && (
         <p className="rounded-lg bg-white p-4 text-sm text-slate-500 shadow-sm">Aucun bulletin pour l&apos;instant : importez les PDF reçus du cabinet.</p>
       )}
     </div>

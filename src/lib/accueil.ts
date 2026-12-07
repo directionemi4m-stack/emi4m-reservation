@@ -207,8 +207,8 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
   // Bulletins de paie : mon dernier bulletin ; côté direction, ceux à attribuer et le dernier mois importé.
   const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie] = await Promise.all([
     db.bulletinPaie.findFirst({ where: { salarieId: userId, mois: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }),
-    estAdmin ? db.bulletinPaie.count({ where: { OR: [{ salarieId: null }, { mois: null }] } }) : Promise.resolve(0),
-    estAdmin ? db.bulletinPaie.findFirst({ where: { mois: { not: null }, salarieId: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }) : Promise.resolve(null),
+    estAdmin ? db.bulletinPaie.count({ where: { OR: [{ nom: null }, { mois: null }] } }) : Promise.resolve(0),
+    estAdmin ? db.bulletinPaie.findFirst({ where: { mois: { not: null }, nom: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }) : Promise.resolve(null),
   ]);
 
   return {

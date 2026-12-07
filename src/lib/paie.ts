@@ -90,33 +90,91 @@ export function trouverSalarieDansNom(nomFichier: string, salaries: Salarie[]) {
   return trouverSalarie(nomFichier.replace(/\.pdf$/i, ""), salaries);
 }
 
-export interface Morceau {
+// Ce que dit l'en-tête du bulletin, même pour une personne sans compte dans l'appli (ancien
+// salarié) : le matricule, et le nom écrit après la civilité (« Mme BETHOUX Stéphanie »,
+// « M BARADEL ROBIN »).
+export interface Identite {
+  matricule: string | null;
+  nom: string | null;
+  prenom: string | null;
+}
+
+const enTitre = (t: string) => t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+
+export function identiteDansTexte(texte: string): Identite {
+  const matricule = /\bmatricule\s*:?\s*(\d{1,10})/i.exec(texte)?.[1] ?? null;
+  let nom: string | null = null;
+  let prenom: string | null = null;
+  for (const ligne of texte.split(/\r?\n/)) {
+    const m = /^\s*(?:M|MR|MME|MLLE|MONSIEUR|MADAME|MADEMOISELLE)\.?\s+(\p{L}[\p{L}' -]{1,60})\s*$/iu.exec(ligne);
+    if (!m) continue;
+    const mots = m[1].trim().split(/\s+/);
+    if (mots.length < 2) continue;
+    const majuscule = (w: string) => w === w.toUpperCase();
+    // « BETHOUX Stéphanie » : le nom est en majuscules ; « BARADEL ROBIN » : le premier mot.
+    const n = mots.every(majuscule) ? 1 : Math.max(1, mots.findIndex((w) => !majuscule(w)));
+    nom = mots.slice(0, n).join(" ");
+    prenom = enTitre(mots.slice(n).join(" "));
+    break;
+  }
+  return { matricule, nom, prenom };
+}
+
+export interface Morceau extends Identite {
   pages: number[]; // index des pages (à partir de 0)
   salarie: Salarie | null;
   mois: Date | null;
 }
 
-// Découpe un PDF page par page : une page où figure un salarié commence son bulletin (sauf
-// si c'est la suite du même salarié pour le même mois) ; une page sans nom reconnu est la
-// suite du bulletin en cours. Un fichier sans aucun nom reconnu reste d'un seul tenant.
-export function decouper(textes: string[], salaries: Salarie[], indice?: { salarie?: Salarie | null }): Morceau[] {
+// Même personne d'une page à l'autre : le matricule s'il est lu des deux côtés, sinon le
+// salarié reconnu, sinon le nom de l'en-tête.
+function memePersonne(a: Identite & { salarie: Salarie | null }, b: Identite & { salarie: Salarie | null }) {
+  if (a.matricule && b.matricule) return a.matricule === b.matricule;
+  if (a.salarie && b.salarie) return a.salarie.id === b.salarie.id;
+  if (a.nom && b.nom) return normaliser(`${a.nom} ${a.prenom}`) === normaliser(`${b.nom} ${b.prenom}`);
+  return false;
+}
+
+// Matricule -> salarié, appris sur les pages où le nom est reconnu (il permet de retrouver
+// un salarié dont le nom a changé ou est mal orthographié sur certains bulletins).
+export function apprendreMatricules(textes: string[], salaries: Salarie[], connus = new Map<string, Salarie>()) {
+  for (const t of textes) {
+    const { matricule } = identiteDansTexte(t);
+    const s = matricule && !connus.has(matricule) ? trouverSalarie(t, salaries) : null;
+    if (matricule && s) connus.set(matricule, s);
+  }
+  return connus;
+}
+
+// Découpe un PDF page par page. Une page qui désigne une autre personne (autre matricule,
+// autre salarié, autre nom en en-tête) ou un autre mois commence un nouveau bulletin, même
+// si cette personne n'a pas de compte dans l'appli : jamais la page de quelqu'un d'autre dans
+// le bulletin d'un salarié. Une page sans aucune identité est la suite du bulletin en cours.
+// Un fichier sans aucun nom reconnu reste d'un seul tenant.
+export function decouper(textes: string[], salaries: Salarie[], indice?: { salarie?: Salarie | null; parMatricule?: Map<string, Salarie> }): Morceau[] {
+  const parMatricule = apprendreMatricules(textes, salaries, new Map(indice?.parMatricule));
   const morceaux: Morceau[] = [];
   textes.forEach((texte, i) => {
-    const salarie = trouverSalarie(texte, salaries);
+    const identite = identiteDansTexte(texte);
+    const salarie = trouverSalarie(texte, salaries) ?? (identite.matricule ? (parMatricule.get(identite.matricule) ?? null) : null);
+    const page = { ...identite, salarie };
+    const anonyme = !salarie && !identite.matricule && !identite.nom;
     const mois = moisDepuisTexte(texte);
     const courant = morceaux.at(-1);
     const memeMois = !mois || !courant?.mois || courant.mois.getTime() === mois.getTime();
-    if (courant && (!salarie || (courant.salarie?.id === salarie.id && memeMois))) {
-      // Page sans nom reconnu, ou suite du même bulletin.
+    if (courant && (anonyme || (memePersonne(courant, page) && memeMois))) {
+      // Page sans identité, ou suite du même bulletin.
       courant.pages.push(i);
       courant.mois ??= mois;
-    } else if (courant && !courant.salarie && salarie && morceaux.length === 1) {
+      courant.salarie ??= salarie;
+      courant.matricule ??= identite.matricule;
+      if (!courant.nom) Object.assign(courant, { nom: identite.nom, prenom: identite.prenom });
+    } else if (courant && morceaux.length === 1 && !courant.salarie && !courant.matricule && !courant.nom) {
       // Page(s) de garde sans nom avant le premier bulletin : rattachées à lui.
       courant.pages.push(i);
-      courant.salarie = salarie;
-      courant.mois = mois ?? courant.mois;
+      Object.assign(courant, identite, { salarie, mois: mois ?? courant.mois });
     } else {
-      morceaux.push({ pages: [i], salarie, mois });
+      morceaux.push({ pages: [i], ...identite, salarie, mois });
     }
   });
   if (morceaux.length === 1 && !morceaux[0].salarie && indice?.salarie) morceaux[0].salarie = indice.salarie;
