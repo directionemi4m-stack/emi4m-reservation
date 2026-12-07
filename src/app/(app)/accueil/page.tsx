@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { etatsAccueil } from "@/lib/accueil";
-import { sectionsPour } from "@/lib/navigation";
+import { estGroupe, etatGroupe, sectionsPour } from "@/lib/navigation";
 import { GrilleTuiles, Tuile } from "@/components/navigation/Tuile";
 
 export default async function AccueilPage() {
@@ -33,7 +33,7 @@ export default async function AccueilPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{section.titre}</h2>
           <GrilleTuiles>
             {section.liens.map((lien) => (
-              <Tuile key={lien.href} lien={lien} etat={etats.then((e) => e[lien.href])} />
+              <Tuile key={lien.href} lien={lien} etat={etats.then((e) => (estGroupe(lien) ? etatGroupe(lien, e) : e[lien.href]))} />
             ))}
           </GrilleTuiles>
         </section>

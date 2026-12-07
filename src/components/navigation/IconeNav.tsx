@@ -44,6 +44,9 @@ import {
   IconStethoscope,
   IconHeartHandshake,
   IconReportMoney,
+  IconSend,
+  IconFolderUser,
+  IconFiles,
 } from "@tabler/icons-react";
 import type { CleIcone, CouleurTuile } from "@/lib/navigation";
 
@@ -93,6 +96,9 @@ const ICONES: Record<CleIcone, typeof IconHome> = {
   sante: IconStethoscope,
   mutuelle: IconHeartHandshake,
   paie: IconReportMoney,
+  demandes: IconSend,
+  dossier: IconFolderUser,
+  documents: IconFiles,
 };
 
 // Pastille ronde colorée derrière l'icône, comme sur Home Assistant. Classes écrites en

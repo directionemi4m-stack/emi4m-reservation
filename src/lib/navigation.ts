@@ -66,7 +66,10 @@ export type CleIcone =
   | "reglement"
   | "projet"
   | "mutuelle"
-  | "paie";
+  | "paie"
+  | "demandes"
+  | "dossier"
+  | "documents";
 
 export interface LienNav {
   href: string;
@@ -74,6 +77,25 @@ export interface LienNav {
   icone: CleIcone;
   couleur: CouleurTuile;
   externe?: boolean; // ouvert dans un nouvel onglet (ex. dossier Google Drive)
+  sousLiens?: LienNav[]; // regroupement (cf. GroupeNav)
+}
+
+export interface GroupeNav extends LienNav {
+  description: string; // ligne d'état quand aucune page du groupe n'a rien à signaler
+  sousLiens: LienNav[];
+}
+
+export const estGroupe = (l: LienNav): l is GroupeNav => !!l.sousLiens;
+
+// État d'une tuile de regroupement, tiré de celui de ses pages : pastilles additionnées, et
+// les messages de ce qui est à faire (sinon sa description).
+export function etatGroupe(groupe: GroupeNav, etats: Record<string, { statut?: string; pastille?: number }>) {
+  const aFaire = groupe.sousLiens.map((l) => etats[l.href]).filter((e) => e?.pastille);
+  const pastille = aFaire.reduce((s, e) => s + (e!.pastille ?? 0), 0);
+  return {
+    pastille: pastille || undefined,
+    statut: aFaire.length ? aFaire.map((e) => e!.statut).filter(Boolean).join(" · ") : groupe.description,
+  };
 }
 
 // Dossier Google Drive partagé avec les profs (documents communs).
@@ -85,6 +107,51 @@ export interface SectionNav {
   direction?: boolean; // réservée à la direction
 }
 
+// Tuiles qui regroupent plusieurs pages : elles ouvrent une petite page de choix, avec les
+// mêmes tuiles que l'accueil. Une page qui en fait partie allume le regroupement dans le menu.
+export const MES_DEMANDES: GroupeNav = {
+  href: "/mes-demandes",
+  label: "Mes demandes",
+  icone: "demandes",
+  couleur: "bleu",
+  description: "Salles, matériel, idées",
+  sousLiens: [
+    { href: "/demandes", label: "Salles", icone: "porte", couleur: "bleu" },
+    { href: "/materiel", label: "Matériel", icone: "materiel", couleur: "orange" },
+    { href: "/idees", label: "Boîte à idées", icone: "idee", couleur: "jaune" },
+  ],
+};
+
+export const MON_DOSSIER: GroupeNav = {
+  href: "/mon-dossier",
+  label: "Mon dossier",
+  icone: "dossier",
+  couleur: "cyan",
+  description: "Fiche, contrats, mutuelle, paie",
+  sousLiens: [
+    { href: "/frais/identite", label: "Ma fiche", icone: "fiche", couleur: "cyan" },
+    { href: "/contrats", label: "Mes contrats", icone: "contrat", couleur: "indigo" },
+    { href: "/mutuelle", label: "Ma mutuelle", icone: "mutuelle", couleur: "rose" },
+    { href: "/paie", label: "Mes bulletins de paie", icone: "paie", couleur: "turquoise" },
+  ],
+};
+
+export const DOCUMENTS: GroupeNav = {
+  href: "/documents-ecole",
+  label: "Documents",
+  icone: "documents",
+  couleur: "indigo",
+  description: "Règlement, projet, sécurité, Drive",
+  sousLiens: [
+    { href: "/documents-ecole/reglement-interieur", label: "Règlement intérieur", icone: "reglement", couleur: "indigo" },
+    { href: "/documents-ecole/projet-etablissement", label: "Projet d'établissement", icone: "projet", couleur: "turquoise" },
+    { href: "/securite", label: "Sécurité", icone: "securite", couleur: "rouge" },
+    { href: DRIVE_PROFS, label: "Drive des profs", icone: "drive", couleur: "bleu", externe: true },
+  ],
+};
+
+export const GROUPES: GroupeNav[] = [MES_DEMANDES, MON_DOSSIER, DOCUMENTS];
+
 export const SECTIONS: SectionNav[] = [
   {
     titre: "Ma semaine",
@@ -92,56 +159,68 @@ export const SECTIONS: SectionNav[] = [
       { href: "/planning", label: "Planning", icone: "calendrier", couleur: "bleu" },
       { href: "/presences", label: "Présences", icone: "presences", couleur: "vert" },
       { href: "/agenda", label: "Emploi du temps", icone: "horloge", couleur: "turquoise" },
-      { href: "/demandes", label: "Mes demandes", icone: "porte", couleur: "bleu" },
+      MES_DEMANDES,
     ],
   },
   {
-    titre: "Frais et activités",
+    titre: "Frais et dossier",
     liens: [
       { href: "/frais", label: "Frais km", icone: "voiture", couleur: "ambre" },
       { href: "/activite-accessoire", label: "Activité acc.", icone: "musique", couleur: "orange" },
-      { href: "/frais/identite", label: "Ma fiche", icone: "fiche", couleur: "cyan" },
-      { href: "/contrats", label: "Mes contrats", icone: "contrat", couleur: "indigo" },
-      { href: "/mutuelle", label: "Ma mutuelle", icone: "mutuelle", couleur: "rose" },
-      { href: "/paie", label: "Mes bulletins de paie", icone: "paie", couleur: "turquoise" },
+      MON_DOSSIER,
     ],
   },
   {
-    titre: "L'école",
+    titre: "Vie musicale",
     liens: [
       { href: "/saison", label: "Saison", icone: "saison", couleur: "fuchsia" },
       { href: "/plans-de-scene", label: "Plans de scène", icone: "scene", couleur: "violet" },
       { href: "/cham", label: "CHAM", icone: "ecole", couleur: "indigo" },
       { href: "/bulletins-cham", label: "Bulletins CHAM", icone: "bulletin", couleur: "vert" },
-      { href: "/annuaire", label: "Annuaire", icone: "annuaire", couleur: "cyan" },
-      { href: "/securite", label: "Sécurité", icone: "securite", couleur: "rouge" },
-      { href: "/documents-ecole/reglement-interieur", label: "Règlement intérieur", icone: "reglement", couleur: "indigo" },
-      { href: "/documents-ecole/projet-etablissement", label: "Projet d'établissement", icone: "projet", couleur: "turquoise" },
-      { href: "/materiel", label: "Demande de matériel", icone: "materiel", couleur: "orange" },
-      { href: "/idees", label: "Boîte à idées", icone: "idee", couleur: "jaune" },
-      { href: DRIVE_PROFS, label: "Drive des profs", icone: "drive", couleur: "bleu", externe: true },
     ],
+  },
+  {
+    titre: "L'école",
+    liens: [{ href: "/annuaire", label: "Annuaire", icone: "annuaire", couleur: "cyan" }, DOCUMENTS],
   },
   {
     titre: "Direction",
     direction: true,
     liens: [
       { href: "/admin/demandes", label: "À traiter", icone: "boite", couleur: "rouge" },
-      { href: "/admin/locations", label: "Locations", icone: "location", couleur: "violet" },
-      { href: "/admin/inventaire", label: "Inventaire", icone: "inventaire", couleur: "cyan" },
-      { href: "/admin/materiel", label: "Matériel demandé", icone: "materiel", couleur: "orange" },
-      { href: "/admin/achats", label: "Achats", icone: "achats", couleur: "ambre" },
-      { href: "/admin/devis", label: "Facturation", icone: "devis", couleur: "turquoise" },
-      { href: "/admin/cles", label: "Clés et badges", icone: "cles", couleur: "jaune" },
-      { href: "/admin/documents", label: "Signatures", icone: "signature", couleur: "indigo" },
+      { href: "/admin/idees", label: "Idées des profs", icone: "idee", couleur: "jaune" },
+      { href: "/admin/parametres", label: "Paramètres", icone: "parametres", couleur: "neutre" },
+    ],
+  },
+  {
+    titre: "Personnel",
+    direction: true,
+    liens: [
+      { href: "/admin/parametres/profs", label: "Profs", icone: "profs", couleur: "violet" },
       { href: "/admin/contrats", label: "Contrats profs", icone: "contrat", couleur: "indigo" },
+      { href: "/admin/documents", label: "Signatures", icone: "signature", couleur: "indigo" },
       { href: "/admin/sante", label: "Visites médicales", icone: "sante", couleur: "rose" },
       { href: "/admin/mutuelle", label: "Mutuelle", icone: "mutuelle", couleur: "rose" },
       { href: "/admin/paie", label: "Bulletins de paie", icone: "paie", couleur: "turquoise" },
-      { href: "/admin/idees", label: "Idées des profs", icone: "idee", couleur: "jaune" },
+      { href: "/admin/cles", label: "Clés et badges", icone: "cles", couleur: "jaune" },
+    ],
+  },
+  {
+    titre: "Argent",
+    direction: true,
+    liens: [
+      { href: "/admin/achats", label: "Achats", icone: "achats", couleur: "ambre" },
+      { href: "/admin/devis", label: "Facturation", icone: "devis", couleur: "turquoise" },
       { href: "/admin/conventions", label: "Conventions", icone: "convention", couleur: "bleu" },
-      { href: "/admin/parametres/profs", label: "Profs", icone: "profs", couleur: "violet" },
-      { href: "/admin/parametres", label: "Paramètres", icone: "parametres", couleur: "neutre" },
+    ],
+  },
+  {
+    titre: "Matériel",
+    direction: true,
+    liens: [
+      { href: "/admin/inventaire", label: "Inventaire", icone: "inventaire", couleur: "cyan" },
+      { href: "/admin/materiel", label: "Matériel demandé", icone: "materiel", couleur: "orange" },
+      { href: "/admin/locations", label: "Locations", icone: "location", couleur: "violet" },
     ],
   },
 ];
@@ -181,11 +260,12 @@ export function sectionsPour(estAdmin: boolean): SectionNav[] {
 }
 
 // Lien actif : la page elle-même ou l'une de ses sous-pages, en retenant le lien le plus
-// précis (« /frais/identite » ne doit pas aussi allumer « /frais »).
-export function lienActif(pathname: string, liens: { href: string }[]): string | null {
+// précis (« /frais/identite » ne doit pas aussi allumer « /frais »). Une page d'un
+// regroupement allume le regroupement (« /mutuelle » allume « Mon dossier »).
+export function lienActif(pathname: string, liens: { href: string; sousLiens?: { href: string }[] }[]): string | null {
   const candidats = liens
-    .map((l) => l.href)
-    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
-    .sort((a, b) => b.length - a.length);
-  return candidats[0] ?? null;
+    .flatMap((l) => [l.href, ...(l.sousLiens ?? []).map((s) => s.href)].map((href) => ({ href, lien: l.href })))
+    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length);
+  return candidats[0]?.lien ?? null;
 }
