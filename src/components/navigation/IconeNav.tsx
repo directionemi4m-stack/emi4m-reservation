@@ -1,5 +1,6 @@
 import {
   IconAddressBook,
+  IconAlertTriangle,
   IconBook2,
   IconCompass,
   IconBeach,
@@ -54,6 +55,7 @@ const ICONES: Record<CleIcone, typeof IconHome> = {
   accueil: IconHome,
   reglement: IconBook2,
   projet: IconCompass,
+  risques: IconAlertTriangle,
   calendrier: IconCalendar,
   presences: IconChecklist,
   horloge: IconClock,

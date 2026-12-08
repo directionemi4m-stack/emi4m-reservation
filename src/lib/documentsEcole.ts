@@ -3,6 +3,7 @@
 export const DOCUMENTS_ECOLE = {
   "reglement-interieur": { titre: "Règlement intérieur", nom: "le règlement intérieur" },
   "projet-etablissement": { titre: "Projet d'établissement", nom: "le projet d'établissement" },
+  duerp: { titre: "Document unique d'évaluation des risques (DUERP)", nom: "le document unique" },
 } as const;
 
 export type CleDocumentEcole = keyof typeof DOCUMENTS_ECOLE;
