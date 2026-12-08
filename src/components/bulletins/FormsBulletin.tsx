@@ -59,7 +59,7 @@ export function AjouterSuiviForm({ eleves }: { eleves: { id: string; libelle: st
         </div>
       </fieldset>
       <Message etat={etat} />
-      <button type="submit" disabled={enCours} className={boutonClass}>
+      <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonClass}>
         {enCours ? "Ajout…" : "Ajouter"}
       </button>
     </form>
@@ -113,7 +113,7 @@ export function FormAppreciation({
       <PadSignature nom="signature" initiale={signature} desactive={bloque} />
       <Message etat={etat} />
       {!bloque && (
-        <button type="submit" disabled={enCours} className={boutonClass}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonClass}>
           {enCours ? "Enregistrement…" : dejaSigne ? "Re-signer et enregistrer" : "Signer et enregistrer"}
         </button>
       )}
@@ -160,7 +160,7 @@ export function FormSignatureDirection({
       <PadSignature nom="signature" initiale={signature} desactive={bloque} />
       <Message etat={etat} />
       {!bloque && (
-        <button type="submit" disabled={enCours} className={boutonClass}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonClass}>
           {enCours ? "Enregistrement…" : dejaSigne ? "Signer à nouveau" : "Signer le bulletin"}
         </button>
       )}
@@ -177,6 +177,7 @@ export function BoutonRecompiler({ eleveId, periode }: { eleveId: string; period
       <input type="hidden" name="trimestre" value={periode.trimestre} />
       <button
         type="submit"
+        aria-busy={enCours}
         disabled={enCours}
         className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60"
       >

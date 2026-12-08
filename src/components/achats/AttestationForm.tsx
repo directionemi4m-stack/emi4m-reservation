@@ -184,6 +184,7 @@ export function AttestationForm({ valeurs, lieux }: { valeurs: ValeursAttestatio
           type="submit"
           name="ensuite"
           value="signer"
+          aria-busy={enCours}
           disabled={enCours}
           className="rounded-md bg-brand-accent px-5 py-3 text-base font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60"
         >

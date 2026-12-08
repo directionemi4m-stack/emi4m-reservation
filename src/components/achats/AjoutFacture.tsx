@@ -299,6 +299,7 @@ export function AjoutFacture({
           <div className="flex gap-2">
             <button
               type="button"
+              aria-busy={envoi}
               disabled={envoi || !nom.trim()}
               onClick={archiver}
               className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60"

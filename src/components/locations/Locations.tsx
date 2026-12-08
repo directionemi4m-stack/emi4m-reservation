@@ -145,7 +145,7 @@ export function FormLocation({
       />
       <Message etat={etat} />
       <div className="flex gap-2">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Enregistrement…" : location ? "Enregistrer" : "Ajouter la location"}
         </button>
         {location && (
@@ -428,7 +428,7 @@ export function ListeAttente({ anneeDebut, demandes }: { anneeDebut: number; dem
         </div>
         <input name="commentaire" maxLength={500} placeholder="Commentaire" className={champClass} />
         <Message etat={etat} />
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Ajout…" : "Ajouter la demande"}
         </button>
       </form>
@@ -455,7 +455,7 @@ export function BoutonReconduire({ anneeDebut, nombre }: { anneeDebut: number; n
         non payées. Vous supprimerez ensuite celles qui s&apos;arrêtent.
       </p>
       <Message etat={etat} />
-      <button type="submit" disabled={enCours} className={boutonPrincipal}>
+      <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
         {enCours ? "Reconduction…" : "Reconduire les locations"}
       </button>
     </form>

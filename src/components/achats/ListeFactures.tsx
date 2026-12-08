@@ -77,6 +77,7 @@ function Reglement({ facture, aujourdHui }: { facture: FactureVue; aujourdHui: s
           date !== facture.payeeLe && (
             <button
               type="button"
+              aria-busy={enCours}
               disabled={enCours || !date}
               onClick={() => envoyer(false)}
               className="rounded-md bg-brand-accent px-3 py-1 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60"
@@ -87,6 +88,7 @@ function Reglement({ facture, aujourdHui }: { facture: FactureVue; aujourdHui: s
         ) : (
           <button
             type="button"
+            aria-busy={enCours}
             disabled={enCours || !date}
             onClick={() => envoyer(false)}
             className="rounded-md bg-status-dispo px-3 py-1 text-sm font-semibold text-white hover:bg-status-dispo/90 disabled:opacity-60"
@@ -145,7 +147,7 @@ function FormModification({ facture, biens, onFini }: { facture: FactureVue; bie
       {libelle("Nom du fichier", <input name="nomFichier" defaultValue={facture.nomFichier} className={`${champClass} font-mono text-xs`} />)}
       {etat.message && <p className={`text-sm ${etat.succes ? "text-status-dispo" : "text-status-occupee"}`}>{etat.message}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Enregistrement…" : "Enregistrer"}
         </button>
         <button type="button" onClick={onFini} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">

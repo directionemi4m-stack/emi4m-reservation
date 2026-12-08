@@ -116,7 +116,7 @@ export function SignatureSurPlace({
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-5 py-3 text-base font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-5 py-3 text-base font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Signature et archivage…" : "Signer et archiver"}
         </button>
         <Link href={`/admin/achats/occasion/${id}`} className="text-sm text-slate-500 hover:underline">

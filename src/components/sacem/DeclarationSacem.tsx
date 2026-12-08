@@ -98,6 +98,7 @@ export function DeclarationSacem({ d, ouvert = false }: { d: DeclarationVue; ouv
             {d.aUnProgramme && (
               <button
                 type="submit"
+                aria-busy={enCours}
                 disabled={enCours}
                 onClick={() => envoyer.current && (envoyer.current.value = "1")}
                 className="rounded-md bg-brand-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60"

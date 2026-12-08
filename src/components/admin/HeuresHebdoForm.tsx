@@ -29,6 +29,7 @@ export function HeuresHebdoForm({
         />
         <button
           type="submit"
+          aria-busy={enCours}
           disabled={enCours}
           className="rounded-md bg-brand-accent px-2 py-1 text-xs font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60"
         >

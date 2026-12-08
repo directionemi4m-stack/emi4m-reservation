@@ -61,6 +61,7 @@ export function LigneAnnulation({ id }: { id: string }) {
             </button>
             <button
               type="submit"
+              aria-busy={enCours}
               disabled={enCours}
               className="rounded-md bg-slate-500 px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
             >

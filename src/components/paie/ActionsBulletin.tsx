@@ -18,7 +18,7 @@ export function BoutonEnvoi({ id, destinataire, libelleMois, dejaEnvoye }: { id:
       className="flex items-center gap-2"
     >
       <input type="hidden" name="id" value={id} />
-      <button type="submit" disabled={enCours} className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+      <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
         {enCours ? "Envoi…" : dejaEnvoye ? "Renvoyer" : "Envoyer par mail"}
       </button>
       {etat.message && <span className={`text-xs ${etat.succes ? "text-status-dispo" : "text-status-occupee"}`}>{etat.message}</span>}
@@ -55,7 +55,7 @@ export function Attribution({
         ))}
       </select>
       <input type="month" name="mois" defaultValue={mois} required className={champClass} />
-      <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+      <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
         {enCours ? "…" : libelle}
       </button>
       {etat.message && <span className={`text-xs ${etat.succes ? "text-status-dispo" : "text-status-occupee"}`}>{etat.message}</span>}

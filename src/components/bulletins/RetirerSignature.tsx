@@ -40,7 +40,7 @@ export function RetirerSignature({
 
   return (
     <>
-      <button type="button" onClick={retirer} disabled={enCours} className={className ?? "text-xs text-slate-500 underline hover:text-status-occupee disabled:opacity-50"}>
+      <button type="button" onClick={retirer} aria-busy={enCours} disabled={enCours} className={className ?? "text-xs text-slate-500 underline hover:text-status-occupee disabled:opacity-50"}>
         {enCours ? "Retrait…" : libelle}
       </button>
       {erreur && <span className="text-xs text-status-occupee">{erreur}</span>}

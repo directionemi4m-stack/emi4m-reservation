@@ -18,6 +18,7 @@ export function BoutonRegistreConventions({ url }: { url: string | null }) {
       )}
       <button
         type="button"
+        aria-busy={enCours}
         disabled={enCours}
         onClick={() =>
           demarrer(async () => {

@@ -26,7 +26,7 @@ export function TraitementIdee({ id, statut, reponse, anonyme }: { id: string; s
         className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "…" : "Enregistrer"}
         </button>
         {!anonyme && (

@@ -105,7 +105,7 @@ export function FormPublication() {
       <ChampsDocument titre={titre} setTitre={setTitre} />
       <Message etat={etat} />
       <div className="flex gap-2">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Publication…" : "Publier pour signature"}
         </button>
         {titre && (
@@ -165,7 +165,7 @@ function FormNouvelleVersion({ document, onFini }: { document: DocumentAdminVue;
       <ChampsDocument titre={titre} setTitre={setTitre} attestation={document.attestation} />
       <Message etat={etat} />
       <div className="flex gap-2">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Publication…" : `Publier la version ${document.version + 1}`}
         </button>
         <button type="button" onClick={onFini} className={boutonSecondaire}>
@@ -181,7 +181,7 @@ function BoutonDrive({ id }: { id: string }) {
   return (
     <form onSubmit={soumettre} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
-      <button type="submit" disabled={enCours} className={boutonSecondaire}>
+      <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonSecondaire}>
         {enCours ? "Mise à jour…" : "Mettre à jour le Drive"}
       </button>
       <Message etat={etat} />

@@ -12,6 +12,7 @@ export function SynchroniserVacancesBouton() {
     <form action={action} className="flex flex-col items-start gap-1">
       <button
         type="submit"
+        aria-busy={enCours}
         disabled={enCours}
         className="rounded-md border border-brand-accent px-3 py-1.5 text-xs font-semibold text-brand-accent transition hover:bg-brand-accent/10 disabled:opacity-60"
       >

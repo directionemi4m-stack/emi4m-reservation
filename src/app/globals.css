@@ -24,3 +24,54 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+/* Roue qui tourne dans un bouton pendant l'envoi : il suffit de lui mettre aria-busy. */
+@keyframes roue {
+  to {
+    transform: rotate(360deg);
+  }
+}
+button[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.45em;
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: roue 0.7s linear infinite;
+}
+button[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* Indicateur de changement de page : n'apparaît que si la page tarde (plus de 120 ms). */
+@keyframes apparition {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes barre {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.attente-differee {
+  opacity: 0;
+  animation: apparition 0.2s ease 0.12s forwards;
+}
+.barre-chargement {
+  animation: barre 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy="true"]::before,
+  .barre-chargement {
+    animation-duration: 2.5s;
+  }
+}

@@ -247,6 +247,7 @@ export function LigneEleveCham({ eleve, estAdmin }: { eleve: EleveChamVue; estAd
           <div>
             <button
               type="submit"
+              aria-busy={enCoursEdition}
               disabled={enCoursEdition}
               className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-accent/90 disabled:opacity-60"
             >

@@ -226,7 +226,7 @@ export function DocumentForm({
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Enregistrement…" : estDevis ? "Enregistrer le devis" : "Émettre la facture"}
         </button>
         <Link href={annuler} className="text-sm text-slate-500 hover:underline">

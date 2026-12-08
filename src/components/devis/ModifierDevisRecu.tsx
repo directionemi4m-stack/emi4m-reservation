@@ -55,7 +55,7 @@ export function ModifierDevisRecu({ devis }: { devis: DevisRecuModifiable }) {
         <input name="objet" defaultValue={devis.objet} className={champClass} />
       </label>
       <div className="flex items-center gap-2 sm:col-span-2">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Enregistrement…" : "Enregistrer"}
         </button>
         <button type="button" onClick={() => setOuvert(false)} className="text-xs text-slate-500 hover:underline">

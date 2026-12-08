@@ -20,7 +20,7 @@ export function EnvoiCopieVendeur({ id, email, dejaEnvoyee }: { id: string; emai
           aria-label="Adresse mail du vendeur"
           className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
         />
-        <button type="submit" disabled={enCours} className="inline-flex items-center gap-1.5 rounded-md bg-brand-accent px-3 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="inline-flex items-center gap-1.5 rounded-md bg-brand-accent px-3 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           <IconMail size={16} aria-hidden /> {enCours ? "Envoi…" : dejaEnvoyee ? "Renvoyer sa copie" : "Envoyer sa copie au vendeur"}
         </button>
       </div>

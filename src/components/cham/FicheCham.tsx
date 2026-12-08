@@ -67,6 +67,7 @@ export function FicheCham({
         <button
           type="button"
           onClick={() => champFichier.current?.click()}
+          aria-busy={envoiEnCours}
           disabled={envoiEnCours}
           className="font-medium text-brand-accent hover:underline disabled:opacity-60"
         >

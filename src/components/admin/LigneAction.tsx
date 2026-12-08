@@ -27,6 +27,7 @@ export function LigneAction({ id }: { id: string }) {
           <input type="hidden" name="id" value={id} />
           <button
             type="submit"
+            aria-busy={enCoursValider}
             disabled={enCoursValider}
             className="rounded-md bg-status-dispo px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
           >
@@ -63,6 +64,7 @@ export function LigneAction({ id }: { id: string }) {
           />
           <button
             type="submit"
+            aria-busy={enCoursRefuser}
             disabled={enCoursRefuser}
             className="rounded-md bg-status-occupee px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
           >

@@ -36,6 +36,7 @@ export function LoginForm({ erreurInitiale }: { erreurInitiale?: string | null }
       {etat.statut === "erreur" && <p className="text-sm text-red-600">{etat.message}</p>}
       <button
         type="submit"
+        aria-busy={enCours}
         disabled={enCours}
         className="rounded-md bg-brand-accent px-4 py-2 font-semibold text-white transition hover:bg-brand-accent/90 disabled:opacity-60"
       >

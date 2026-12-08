@@ -77,7 +77,7 @@ export function FormElementCatalogue({ valeurs }: { valeurs?: ValeursElement }) 
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-6">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1 text-sm font-semibold text-white disabled:opacity-60">
           {enCours ? "…" : v ? "Enregistrer" : "Ajouter au catalogue"}
         </button>
         {v && (

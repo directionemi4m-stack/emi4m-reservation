@@ -66,7 +66,7 @@ export function FormDossier(props: {
         <textarea name="situation" rows={2} defaultValue={props.situation ?? ""} className={champ} />
       </label>
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={enCours} className="w-fit rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="w-fit rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
           {enCours ? "…" : "Enregistrer"}
         </button>
         <Message etat={etat} />
@@ -96,7 +96,7 @@ export function FormRetraite(props: { id: string; situation: string | null; depa
         <textarea name="situation" rows={2} defaultValue={props.situation ?? ""} className={champ} />
       </label>
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={enCours} className="w-fit rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="w-fit rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
           {enCours ? "…" : "Enregistrer"}
         </button>
         <Message etat={etat} />
@@ -110,7 +110,7 @@ export function BoutonRelance({ id, desactive }: { id: string; desactive?: boole
   return (
     <form onSubmit={soumettre} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
-      <button type="submit" disabled={enCours || desactive} className="rounded-md border border-brand-accent/50 px-2.5 py-1 text-xs font-medium text-brand-accent hover:bg-brand-accent/5 disabled:opacity-50">
+      <button type="submit" aria-busy={enCours} disabled={enCours || desactive} className="rounded-md border border-brand-accent/50 px-2.5 py-1 text-xs font-medium text-brand-accent hover:bg-brand-accent/5 disabled:opacity-50">
         {enCours ? "Envoi…" : "Relancer par mail"}
       </button>
       <Message etat={etat} />
@@ -138,7 +138,7 @@ export function EnvoiFichier({
       ))}
       <ChoixScan libelle={libelle} />
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Envoi…" : bouton}
         </button>
         <Message etat={etat} />
@@ -177,7 +177,7 @@ export function SignatureEmployeur({ bulletins, signataire }: { bulletins: { id:
       </label>
       <PadSignature nom="signature" />
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Signature…" : "Signer côté employeur"}
         </button>
         <Message etat={etat} />

@@ -31,7 +31,7 @@ export function DepotDocumentEcole({ cle, nom, majLe, existe, aujourdHui }: { cl
         </label>
       </div>
       {etat.message && <p className={`text-sm ${etat.succes ? "text-status-dispo" : "text-status-occupee"}`}>{etat.message}</p>}
-      <button type="submit" disabled={enCours} className="w-fit rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+      <button type="submit" aria-busy={enCours} disabled={enCours} className="w-fit rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
         {enCours ? "Enregistrement…" : "Enregistrer"}
       </button>
     </form>

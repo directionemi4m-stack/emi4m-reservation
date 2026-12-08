@@ -69,7 +69,7 @@ function FormProposition({ demandeId, p, surFin }: { demandeId: string; p?: Prop
       <input name="prix" inputMode="decimal" defaultValue={prixSaisie(p?.prixCentimes ?? null)} placeholder="Prix €" aria-label="Prix unitaire en euros" className={champ} />
       <input name="libelle" maxLength={LIBELLE_MAX} defaultValue={p?.libelle ?? ""} placeholder="Précision (modèle, port compris…)" aria-label="Précision" className={`${champ} col-span-2`} />
       <div className="col-span-2 flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1 text-xs font-semibold text-white disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1 text-xs font-semibold text-white disabled:opacity-60">
           {enCours ? "…" : "Enregistrer"}
         </button>
         <button type="button" onClick={surFin} className="text-xs text-slate-500 hover:underline">
@@ -144,7 +144,7 @@ function Traitement({ d }: { d: DemandeAffichee }) {
       </div>
       <textarea name="reponse" rows={2} maxLength={REPONSE_MAX} defaultValue={d.reponse ?? ""} placeholder="Votre réponse au prof (facultatif)" className={champ} />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
           {enCours ? "…" : "Enregistrer"}
         </button>
         {d.auteur && (

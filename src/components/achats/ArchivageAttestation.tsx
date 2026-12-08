@@ -19,7 +19,7 @@ export function ArchivageAttestation({ id, dejaSignee, dejaInventaire }: { id: s
         </label>
       )}
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Archivage…" : dejaSignee ? "Remplacer la version signée" : "Archiver l'attestation signée"}
         </button>
         {etat.message && <p className={`text-sm ${etat.succes ? "text-status-dispo" : "text-status-occupee"}`}>{etat.message}</p>}

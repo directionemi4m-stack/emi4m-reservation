@@ -42,6 +42,7 @@ export function ActionsProf({
             <input type="hidden" name="profId" value={profId} />
             <button
               type="submit"
+              aria-busy={enCoursLien}
               disabled={enCoursLien}
               className="text-xs font-medium text-brand-accent hover:underline disabled:opacity-60"
             >

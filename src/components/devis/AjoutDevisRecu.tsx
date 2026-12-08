@@ -154,7 +154,7 @@ export function AjoutDevisRecu({ fournisseurs }: { fournisseurs: string[] }) {
             <input value={objet} onChange={(e) => setObjet(e.target.value)} placeholder="Ex. réparation du piano de Lans" className={champClass} />
           </label>
           <div className="flex gap-2 sm:col-span-2">
-            <button type="button" disabled={envoi || !fournisseur.trim()} onClick={archiver} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+            <button type="button" aria-busy={envoi} disabled={envoi || !fournisseur.trim()} onClick={archiver} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
               {envoi ? "Archivage…" : "Archiver le devis"}
             </button>
             <button type="button" disabled={envoi} onClick={reinitialiser} className={boutonSecondaire}>

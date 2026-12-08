@@ -166,7 +166,7 @@ export function FormArticle({
       <textarea name="remarques" rows={2} maxLength={1000} defaultValue={article?.remarques ?? ""} placeholder="Remarques" className={champClass} />
       <Message etat={etat} />
       <div className="flex gap-2">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Enregistrement…" : article ? "Enregistrer" : "Ajouter le bien"}
         </button>
         {article && (

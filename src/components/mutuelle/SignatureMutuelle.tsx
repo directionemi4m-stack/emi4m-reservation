@@ -33,7 +33,7 @@ export function SignatureMutuelle({ dispense, lienPdf, bloque }: { dispense: boo
       </div>
       {bloque && <p className="text-xs text-slate-500">Signature impossible en mode « connecté en tant que ».</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={enCours || bloque} className="rounded-md bg-brand-accent px-5 py-3 text-base font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours || bloque} className="rounded-md bg-brand-accent px-5 py-3 text-base font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Signature…" : "Signer"}
         </button>
         {etat.message && !etat.succes && <p className="text-sm text-status-occupee">{etat.message}</p>}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, type ComponentProps } from "react";
+import { AttenteLien } from "./AttenteLien";
 
 // Lien qui prépare toute la page (données comprises) dès que l'on montre l'intention de
 // cliquer : souris posée un instant sur le lien, doigt qui touche l'écran, ou focus au
@@ -10,7 +11,7 @@ import { useRef, useState, type ComponentProps } from "react";
 // Le court délai au survol évite de préparer chaque lien quand la souris ne fait que passer.
 const DELAI_SURVOL_MS = 80;
 
-export function LienRapide({ onMouseEnter, onMouseLeave, onTouchStart, onFocus, ...props }: ComponentProps<typeof Link>) {
+export function LienRapide({ onMouseEnter, onMouseLeave, onTouchStart, onFocus, children, ...props }: ComponentProps<typeof Link>) {
   const [intention, setIntention] = useState(false);
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
   const annuler = () => {
@@ -19,7 +20,12 @@ export function LienRapide({ onMouseEnter, onMouseLeave, onTouchStart, onFocus, 
   };
 
   // Liens externes (Drive) : rien à préparer.
-  if (props.target === "_blank") return <Link {...props} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onTouchStart={onTouchStart} onFocus={onFocus} />;
+  if (props.target === "_blank")
+    return (
+      <Link {...props} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onTouchStart={onTouchStart} onFocus={onFocus}>
+        {children}
+      </Link>
+    );
 
   return (
     <Link
@@ -41,6 +47,9 @@ export function LienRapide({ onMouseEnter, onMouseLeave, onTouchStart, onFocus, 
         onFocus?.(e);
         setIntention(true);
       }}
-    />
+    >
+      {children}
+      <AttenteLien />
+    </Link>
   );
 }

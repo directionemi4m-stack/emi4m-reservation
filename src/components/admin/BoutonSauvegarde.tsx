@@ -10,6 +10,7 @@ export function BoutonSauvegarde() {
     <div className="flex flex-wrap items-center gap-3">
       <button
         type="button"
+        aria-busy={enCours}
         disabled={enCours}
         onClick={() =>
           demarrer(async () => {

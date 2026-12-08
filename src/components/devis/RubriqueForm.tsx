@@ -41,7 +41,7 @@ export function RubriqueForm({ rubrique }: { rubrique?: RubriqueVue }) {
       <input name="prix" inputMode="decimal" defaultValue={rubrique?.prix} placeholder="Prix unitaire €" aria-label="Prix unitaire en euros" className={champClass} />
       <input name="description" defaultValue={rubrique?.description ?? ""} placeholder="Précision imprimée sur le devis (facultatif)" aria-label="Précision" className={`${champClass} sm:col-span-3`} />
       <div className="flex items-center gap-2 sm:col-span-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Enregistrement…" : "Enregistrer"}
         </button>
         <button type="button" onClick={() => setOuvert(false)} className="text-sm text-slate-500 hover:underline">

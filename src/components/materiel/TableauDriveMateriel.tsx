@@ -21,7 +21,7 @@ export function TableauDriveMateriel({ url, majLe, echec }: { url: string | null
       {majLe && !echec && <span className="text-xs text-slate-500">À jour le {majLe}</span>}
       {echec && <span className="text-xs font-medium text-status-occupee">Dernière mise à jour ratée</span>}
       <form action={action}>
-        <button type="submit" disabled={enCours} className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
           {enCours ? "Mise à jour…" : url ? "Mettre à jour" : "Créer le tableau"}
         </button>
       </form>

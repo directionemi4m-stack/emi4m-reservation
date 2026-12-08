@@ -52,6 +52,7 @@ export function MonCodeAlarme({ aUnCode }: { aUnCode: boolean }) {
           <button
             type="button"
             onClick={afficher}
+            aria-busy={enCours}
             disabled={enCours}
             className="rounded-md bg-brand-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60"
           >

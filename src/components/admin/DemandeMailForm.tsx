@@ -179,6 +179,7 @@ export function DemandeMailForm({
           <button
             type="button"
             onClick={envoyer}
+            aria-busy={enCours}
             disabled={enCours || destinataires.length === 0}
             className="self-start rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-accent/90 disabled:opacity-60"
           >

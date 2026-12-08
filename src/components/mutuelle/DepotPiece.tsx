@@ -44,7 +44,7 @@ export function DepotPiece({
       )}
       <ChoixScan libelle="Fichier" />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-accent/90 disabled:opacity-60">
           {enCours ? "Envoi…" : "Envoyer"}
         </button>
         {etat.message && (

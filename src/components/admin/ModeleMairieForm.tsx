@@ -45,6 +45,7 @@ export function ModeleMairieForm({ sujet, corps, personnalise }: { sujet: string
         <div className="flex flex-wrap gap-2">
           <button
             type="submit"
+            aria-busy={enCours}
             disabled={enCours}
             className="w-fit rounded-md bg-brand-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-accent/90 disabled:opacity-60"
           >

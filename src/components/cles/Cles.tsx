@@ -113,7 +113,7 @@ function FormRemise({ salarie, maSignature, onFini }: { salarie: SalarieVue; maS
       <Signature prenom={salarie.prenom} maSignature={maSignature} />
       <Message etat={etat} />
       <div className="flex gap-2">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Enregistrement…" : "Enregistrer la remise"}
         </button>
         <button type="button" onClick={onFini} className={boutonSecondaire}>
@@ -155,7 +155,7 @@ function FormRestitution({ salarie, maSignature, onFini }: { salarie: SalarieVue
       <Signature prenom={salarie.prenom} maSignature={maSignature} />
       <Message etat={etat} />
       <div className="flex gap-2">
-        <button type="submit" disabled={enCours} className={boutonPrincipal}>
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
           {enCours ? "Enregistrement…" : "Enregistrer la restitution"}
         </button>
         <button type="button" onClick={onFini} className={boutonSecondaire}>
@@ -243,7 +243,7 @@ export function BoutonRegistre({ anneeDebut }: { anneeDebut: number }) {
   return (
     <form onSubmit={soumettre} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="anneeDebut" value={anneeDebut} />
-      <button type="submit" disabled={enCours} className={boutonSecondaire}>
+      <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonSecondaire}>
         {enCours ? "Mise à jour…" : "Mettre à jour le registre PDF"}
       </button>
       <Message etat={etat} />

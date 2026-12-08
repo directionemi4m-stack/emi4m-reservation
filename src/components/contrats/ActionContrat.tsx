@@ -22,6 +22,7 @@ export function ActionContrat({
       {id && <input type="hidden" name="id" value={id} />}
       <button
         type="submit"
+        aria-busy={enCours}
         disabled={enCours}
         className={
           principal

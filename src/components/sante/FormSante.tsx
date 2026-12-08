@@ -44,6 +44,7 @@ export function FormSante({
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button
           type="submit"
+          aria-busy={enCours}
           disabled={enCours}
           className={
             secondaire
