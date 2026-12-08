@@ -8,7 +8,11 @@ import { JOURS_AVANT_RAPPEL_PAIEMENT } from "@/lib/factures";
 // l'inventaire. Réservé à la direction (cf. admin/layout.tsx).
 export default async function AchatsPage() {
   const [factures, articles] = await Promise.all([
-    db.facture.findMany({ orderBy: [{ date: "desc" }, { ajouteLe: "desc" }], include: { articles: { select: { id: true } } } }),
+    db.facture.findMany({ orderBy: [{ date: "desc" }, { ajouteLe: "desc" }], include: {
+        articles: { select: { id: true } },
+        pieces: { orderBy: { ajouteLe: "asc" }, select: { id: true, libelle: true, nomFichier: true, url: true } },
+      },
+    }),
     db.articleInventaire.findMany({
       where: { etat: { not: "SORTI" } },
       orderBy: [{ numeroImmo: { sort: "asc", nulls: "last" } }, { designation: "asc" }],
@@ -47,6 +51,7 @@ export default async function AchatsPage() {
           payeeLe: f.payeeLe ? f.payeeLe.toISOString().slice(0, 10) : null,
           enRetard: !f.payeeLe && maintenant - f.ajouteLe.getTime() >= JOURS_AVANT_RAPPEL_PAIEMENT * 86_400_000,
           articleIds: f.articles.map((a) => a.id),
+          pieces: f.pieces,
         }))}
       />
     </div>

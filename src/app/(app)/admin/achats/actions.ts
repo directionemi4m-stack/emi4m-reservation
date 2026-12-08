@@ -237,17 +237,73 @@ export async function marquerFacturePayee(formData: FormData): Promise<EtatActio
   return { succes: true, message: payeeLe ? "Date du règlement enregistrée." : "Remise à régler." };
 }
 
-// Supprimer une facture l'envoie dans la corbeille du Drive (récupérable 30 jours).
+// Supprimer une facture l'envoie dans la corbeille du Drive (récupérable 30 jours), avec
+// les documents qui lui sont joints.
 export async function supprimerFacture(formData: FormData) {
   await exigerAdmin();
-  const facture = await db.facture.findUnique({ where: { id: champ(formData, "id") } });
+  const facture = await db.facture.findUnique({ where: { id: champ(formData, "id") }, include: { pieces: { select: { driveFileId: true } } } });
   if (!facture) return;
-  try {
-    await mettreALaCorbeilleDrive(facture.driveFileId);
-  } catch (erreur) {
-    console.error("Mise à la corbeille de la facture impossible :", erreur);
+  for (const fileId of [facture.driveFileId, ...facture.pieces.map((p) => p.driveFileId)]) {
+    try {
+      await mettreALaCorbeilleDrive(fileId);
+    } catch (erreur) {
+      console.error("Mise à la corbeille de la facture impossible :", erreur);
+    }
   }
   await db.facture.delete({ where: { id: facture.id } });
+  revalider();
+}
+
+// Document joint à une facture (scan du chèque, preuve de virement…) : un PDF ou des photos
+// assemblées en PDF, rangé dans le Drive à côté de la facture, « 2026-11-20_SACEM - Chèque.pdf ».
+export async function ajouterPieceFacture(formData: FormData): Promise<EtatAction> {
+  await exigerAdmin();
+  const facture = await db.facture.findUnique({ where: { id: champ(formData, "factureId") } });
+  if (!facture) return { succes: false, message: "Cette facture n'existe plus." };
+  const libelle = champ(formData, "libelle").replace(/[\\/:*?"<>|]/g, "-").slice(0, 60) || "Justificatif";
+
+  const fichiers = await lireFichiers(formData);
+  if (fichiers.length === 0) return { succes: false, message: "Aucun fichier reçu." };
+  if (fichiers.reduce((s, f) => s + f.length, 0) > TAILLE_MAX) return { succes: false, message: "Fichiers trop lourds (10 Mo au total)." };
+  let pdf: Buffer;
+  if (fichiers.length === 1 && estPdf(fichiers[0])) pdf = Buffer.from(fichiers[0]);
+  else if (fichiers.every(estJpeg)) pdf = Buffer.from(await photosEnPdf(fichiers));
+  else return { succes: false, message: "Envoyez un PDF, ou des photos." };
+
+  // Deux documents d'une même facture ne portent jamais le même nom : « … - Chèque (2).pdf ».
+  const base = `${facture.nomFichier.replace(/\.pdf$/i, "")} - ${libelle}`;
+  const pris = new Set((await db.pieceFacture.findMany({ where: { factureId: facture.id }, select: { nomFichier: true } })).map((p) => p.nomFichier));
+  let nomFichier = `${base}.pdf`;
+  for (let n = 2; pris.has(nomFichier); n++) nomFichier = `${base} (${n}).pdf`;
+
+  try {
+    const fichier = await deposerFacture({ annee: facture.date.getUTCFullYear(), nomFichier, pdf });
+    if (!fichier) return { succes: false, message: "Envoi vers Google Drive indisponible." };
+    await db.pieceFacture.create({ data: { factureId: facture.id, libelle, nomFichier, driveFileId: fichier.id, url: fichier.url } });
+  } catch (erreur) {
+    console.error("Ajout du document à la facture impossible :", erreur);
+    return {
+      succes: false,
+      message: estJetonRevoqueOuExpire(erreur)
+        ? "La connexion à Google Drive a expiré : reconnectez-la dans Paramètres."
+        : "L'envoi a échoué. Réessayez dans quelques instants.",
+    };
+  }
+  revalider();
+  return { succes: true, message: `Document ajouté : ${nomFichier}` };
+}
+
+// Retirer un document joint l'envoie dans la corbeille du Drive (récupérable 30 jours).
+export async function retirerPieceFacture(formData: FormData) {
+  await exigerAdmin();
+  const piece = await db.pieceFacture.findUnique({ where: { id: champ(formData, "id") } });
+  if (!piece) return;
+  try {
+    await mettreALaCorbeilleDrive(piece.driveFileId);
+  } catch (erreur) {
+    console.error("Mise à la corbeille du document impossible :", erreur);
+  }
+  await db.pieceFacture.delete({ where: { id: piece.id } });
   revalider();
 }
 

@@ -6,6 +6,7 @@ import { useSoumission } from "@/lib/useSoumission";
 import { marquerFacturePayee, modifierFacture, supprimerFacture, type EtatAction } from "@/app/(app)/admin/achats/actions";
 import { formaterEuros } from "@/lib/inventaire";
 import { ChoixBiens, type OptionBien } from "@/components/achats/AjoutFacture";
+import { PiecesFacture, type PieceVue } from "@/components/achats/PiecesFacture";
 
 export interface FactureVue {
   id: string;
@@ -18,6 +19,7 @@ export interface FactureVue {
   payeeLe: string | null; // AAAA-MM-JJ
   enRetard: boolean; // à payer depuis plus de 7 jours : le rappel est parti
   articleIds: string[];
+  pieces: PieceVue[]; // documents joints : scan du chèque, preuve de virement…
 }
 
 // Bloc « Règlement » de chaque facture, toujours au même endroit : l'état (réglée ou à
@@ -200,6 +202,7 @@ function LigneFacture({ facture, biens, aujourdHui }: { facture: FactureVue; bie
           </button>
         </form>
       </div>
+      <PiecesFacture factureId={facture.id} pieces={facture.pieces} />
     </li>
   );
 }

@@ -1052,9 +1052,25 @@ model Facture {
   devisRecu        DevisRecu?
   attestationAchat AttestationAchat?
   factureSante     FactureSante?
+  pieces           PieceFacture[]
 
   @@index([date])
   @@index([fournisseur])
+}
+
+// Document joint à une facture (scan du chèque, preuve de virement, reçu…), rangé dans le
+// Drive à côté de la facture : « 2026-11-20_SACEM - Chèque.pdf ».
+model PieceFacture {
+  id          String   @id @default(cuid())
+  factureId   String
+  facture     Facture  @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  libelle     String
+  nomFichier  String
+  driveFileId String
+  url         String
+  ajouteLe    DateTime @default(now())
+
+  @@index([factureId])
 }
 
 // --- Clés et badges ---
