@@ -54,24 +54,12 @@ button[aria-busy="true"] {
     opacity: 1;
   }
 }
-@keyframes barre {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(250%);
-  }
-}
 .attente-differee {
   opacity: 0;
   animation: apparition 0.2s ease 0.12s forwards;
 }
-.barre-chargement {
-  animation: barre 1.1s ease-in-out infinite;
-}
 @media (prefers-reduced-motion: reduce) {
-  button[aria-busy="true"]::before,
-  .barre-chargement {
+  button[aria-busy="true"]::before {
     animation-duration: 2.5s;
   }
 }

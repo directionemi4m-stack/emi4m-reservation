@@ -1,14 +1,11 @@
-import { Roue } from "@/components/ui/Roue";
+import { RoueCentrale } from "@/components/ui/Roue";
 
 // Écran d'attente affiché tout de suite au clic, le temps que la page arrive : le menu reste
-// en place, une roue tourne, et l'on voit que l'appli a réagi.
+// en place, une roue tourne au milieu de l'écran, et l'on voit que l'appli a réagi.
 export default function Chargement() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4" aria-busy="true">
-      <div role="status" className="attente-differee flex items-center gap-2 text-sm font-medium text-brand-accent">
-        <Roue />
-        Chargement…
-      </div>
+      <RoueCentrale />
       <div className="flex animate-pulse flex-col gap-4">
         <div className="flex flex-col gap-2">
           <div className="h-6 w-56 rounded bg-slate-200" />
