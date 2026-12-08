@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { alertesSubvention, bilanProjet, nomDossierProjet } from "./projets";
+
+const jour = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+const base = { financeur: "Département", accordeCentimes: null, bilanAvant: null, bilanRenduLe: null, verseCentimes: 0 };
+
+describe("alertesSubvention", () => {
+  const auj = jour("2026-12-08");
+
+  it("signale un dossier à déposer dans les quinze jours, ou en retard", () => {
+    expect(alertesSubvention({ ...base, statut: "A_DEPOSER", dateLimite: jour("2026-12-20") }, auj)).toEqual([
+      { texte: "Dossier Département avant le 20 déc.", enRetard: false },
+    ]);
+    expect(alertesSubvention({ ...base, statut: "A_DEPOSER", dateLimite: jour("2026-12-01") }, auj)[0].enRetard).toBe(true);
+    expect(alertesSubvention({ ...base, statut: "A_DEPOSER", dateLimite: jour("2027-02-01") }, auj)).toEqual([]);
+  });
+
+  it("ne signale plus le dépôt une fois le dossier déposé", () => {
+    expect(alertesSubvention({ ...base, statut: "DEPOSEE", dateLimite: jour("2026-12-01") }, auj)).toEqual([]);
+  });
+
+  it("signale le bilan à rendre d'une subvention accordée, jusqu'à ce qu'il soit rendu", () => {
+    const s = { ...base, statut: "ACCORDEE" as const, dateLimite: null, bilanAvant: jour("2026-12-10") };
+    expect(alertesSubvention(s, auj)).toHaveLength(1);
+    expect(alertesSubvention({ ...s, bilanRenduLe: jour("2026-12-05") }, auj)).toEqual([]);
+  });
+});
+
+describe("bilanProjet", () => {
+  it("additionne dépenses, recettes facturées et subventions accordées", () => {
+    const b = bilanProjet({
+      depensesPrevuesCentimes: 300000,
+      recettesPrevuesCentimes: null,
+      factures: [
+        { montantCentimes: 10000, payee: true },
+        { montantCentimes: 5000, payee: false },
+        { montantCentimes: null, payee: false },
+      ],
+      devisSignesNonFactures: [{ montantCentimes: 20000 }],
+      facturesEmises: [
+        { totalCentimes: 40000, payee: true },
+        { totalCentimes: 10000, payee: false },
+      ],
+      subventions: [
+        { statut: "ACCORDEE", demandeCentimes: 200000, accordeCentimes: 150000, verseCentimes: 75000 },
+        { statut: "ACCORDEE", demandeCentimes: 30000, accordeCentimes: null, verseCentimes: 0 },
+        { statut: "DEPOSEE", demandeCentimes: 50000, accordeCentimes: null, verseCentimes: 0 },
+        { statut: "REFUSEE", demandeCentimes: 80000, accordeCentimes: null, verseCentimes: 0 },
+      ],
+    });
+    expect(b.depenses).toBe(15000);
+    expect(b.depensesReglees).toBe(10000);
+    expect(b.depensesEngagees).toBe(20000);
+    expect(b.facture).toBe(50000);
+    expect(b.encaisse).toBe(40000);
+    expect(b.subventionsAccordees).toBe(180000); // sans montant accordé : le montant demandé
+    expect(b.subventionsDemandees).toBe(50000);
+    expect(b.subventionsVersees).toBe(75000);
+    expect(b.recettes).toBe(230000);
+    expect(b.solde).toBe(230000 - 15000 - 20000);
+    expect(b.facturesSansMontant).toBe(1);
+  });
+});
+
+describe("nomDossierProjet", () => {
+  it("retire les caractères interdits dans le Drive", () => {
+    expect(nomDossierProjet("Le Chantoir : chœur / orchestre")).toBe("Le Chantoir chœur orchestre");
+    expect(nomDossierProjet("  ")).toBe("Projet");
+  });
+});

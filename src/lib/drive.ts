@@ -1047,6 +1047,54 @@ export async function lienDossierMutuelle(): Promise<string | null> {
   return `https://drive.google.com/drive/folders/${id}`;
 }
 
+// --- Projets ---
+
+const RACINE_PROJETS = "Projets";
+
+// « Projets / Le Chantoir / 2026-12-08 Convention collège.pdf », dans le Drive de la
+// direction. Le dossier du projet est mémorisé (il suit le projet s'il est renommé) et
+// recréé s'il a été supprimé.
+async function dossierDeProjet(drive: ReturnType<typeof google.drive>, projet: { id: string; nomDossier: string; dossierDriveId: string | null }) {
+  if (projet.dossierDriveId) {
+    try {
+      const { data } = await drive.files.get({ fileId: projet.dossierDriveId, fields: "id, trashed" });
+      if (!data.trashed) return projet.dossierDriveId;
+    } catch {
+      // dossier supprimé : on le recrée ci-dessous
+    }
+  }
+  const dossierId = await dossierProfId(drive, await dossierRacineParNom(drive, RACINE_PROJETS), projet.nomDossier);
+  const { data } = await drive.files.get({ fileId: dossierId, fields: "webViewLink" });
+  await db.projet.update({ where: { id: projet.id }, data: { dossierDriveId: dossierId, dossierDriveUrl: data.webViewLink ?? null } });
+  return dossierId;
+}
+
+export async function deposerDocumentProjet(params: {
+  projet: { id: string; nomDossier: string; dossierDriveId: string | null };
+  nomFichier: string;
+  contenu: Uint8Array;
+  mimeType: string;
+}): Promise<{ id: string; url: string } | null> {
+  const client = await creerClientDrive();
+  if (!client) return null;
+  const { drive } = client;
+  const dossierId = await dossierDeProjet(drive, params.projet);
+  const { data } = await drive.files.create({
+    requestBody: { name: params.nomFichier, parents: [dossierId] },
+    media: { mimeType: params.mimeType, body: Readable.from(Buffer.from(params.contenu)) },
+    fields: "id, webViewLink",
+  });
+  return { id: data.id!, url: data.webViewLink ?? "" };
+}
+
+// Ouvre (et crée au besoin) le dossier Drive d'un projet.
+export async function lienDossierProjet(projet: { id: string; nomDossier: string; dossierDriveId: string | null }): Promise<string | null> {
+  const client = await creerClientDrive();
+  if (!client) return null;
+  const id = await dossierDeProjet(client.drive, projet);
+  return `https://drive.google.com/drive/folders/${id}`;
+}
+
 // --- Bulletins de paie ---
 
 const RACINE_PAIE = "Bulletins de paie";

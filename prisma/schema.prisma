@@ -1053,9 +1053,12 @@ model Facture {
   attestationAchat AttestationAchat?
   factureSante     FactureSante?
   pieces           PieceFacture[]
+  projetId         String?
+  projet           Projet?             @relation(fields: [projetId], references: [id], onDelete: SetNull)
 
   @@index([date])
   @@index([fournisseur])
+  @@index([projetId])
 }
 
 // Document joint à une facture (scan du chèque, preuve de virement, reçu…), rangé dans le
@@ -1071,6 +1074,112 @@ model PieceFacture {
   ajouteLe    DateTime @default(now())
 
   @@index([factureId])
+}
+
+// --- Projets (direction seulement) ---
+
+enum TypeProjet {
+  ACTION_CULTURELLE
+  PRESTATION
+  EVENEMENT
+  SUBVENTION
+  ACHAT
+  AUTRE
+}
+
+enum StatutProjet {
+  PREPARATION
+  EN_COURS
+  TERMINE
+  ABANDONNE
+}
+
+// Un projet de l'école (« Le Chantoir » avec le collège, une intervention, une demande de
+// subvention…) : sa fiche, ses documents (dossier « Projets / <titre> » du Drive), ses
+// subventions, et les devis et factures de l'appli qui lui sont rattachés.
+model Projet {
+  id                      String       @id @default(cuid())
+  titre                   String
+  type                    TypeProjet   @default(ACTION_CULTURELLE)
+  statut                  StatutProjet @default(PREPARATION)
+  partenaires             String? // « Collège de Villard, Art'Muz »
+  contact                 String? // référent : nom, téléphone, mail
+  debut                   DateTime?    @db.Date
+  fin                     DateTime?    @db.Date
+  depensesPrevuesCentimes Int?
+  recettesPrevuesCentimes Int?
+  notes                   String?
+  dossierDriveId          String?
+  dossierDriveUrl         String?
+  creeLe                  DateTime     @default(now())
+  majLe                   DateTime     @updatedAt
+
+  documents      DocumentProjet[]
+  subventions    SubventionProjet[]
+  factures       Facture[]
+  devisRecus     DevisRecu[]
+  devisEmis      DevisEmis[]
+  facturesEmises FactureEmise[]
+
+  @@index([statut])
+}
+
+// Document d'un projet (convention, compte rendu, courrier, arrêté de subvention…), rangé
+// dans « Projets / <titre> » du Drive.
+model DocumentProjet {
+  id          String   @id @default(cuid())
+  projetId    String
+  projet      Projet   @relation(fields: [projetId], references: [id], onDelete: Cascade)
+  libelle     String
+  nomFichier  String
+  driveFileId String
+  url         String
+  ajouteLe    DateTime @default(now())
+
+  @@index([projetId])
+}
+
+enum StatutSubvention {
+  A_DEPOSER
+  DEPOSEE
+  ACCORDEE
+  REFUSEE
+}
+
+// Une subvention demandée pour un projet, suivie de bout en bout : dépôt (avant la date
+// limite), montant demandé, décision et montant accordé, versements, bilan à rendre.
+model SubventionProjet {
+  id              String           @id @default(cuid())
+  projetId        String
+  projet          Projet           @relation(fields: [projetId], references: [id], onDelete: Cascade)
+  financeur       String // « Département de l'Isère », « DRAC », « Commune de Villard »
+  dispositif      String? // nom de l'appel à projets ou du dispositif
+  statut          StatutSubvention @default(A_DEPOSER)
+  dateLimite      DateTime?        @db.Date // dépôt du dossier
+  deposeeLe       DateTime?        @db.Date
+  demandeCentimes Int?
+  decideeLe       DateTime?        @db.Date
+  accordeCentimes Int?
+  bilanAvant      DateTime?        @db.Date // compte rendu financier à rendre
+  bilanRenduLe    DateTime?        @db.Date
+  notes           String?
+  creeLe          DateTime         @default(now())
+
+  versements VersementSubvention[]
+
+  @@index([projetId])
+}
+
+// Un versement reçu (acompte, solde…).
+model VersementSubvention {
+  id              String           @id @default(cuid())
+  subventionId    String
+  subvention      SubventionProjet @relation(fields: [subventionId], references: [id], onDelete: Cascade)
+  date            DateTime         @db.Date
+  montantCentimes Int
+  libelle         String? // « Acompte 50 % », « Solde »
+
+  @@index([subventionId])
 }
 
 // --- Clés et badges ---
@@ -1280,8 +1389,11 @@ model DevisRecu {
   factureId        String?         @unique
   facture          Facture?        @relation(fields: [factureId], references: [id], onDelete: SetNull)
   ajouteLe         DateTime        @default(now())
+  projetId         String?
+  projet           Projet?         @relation(fields: [projetId], references: [id], onDelete: SetNull)
 
   @@index([statut])
+  @@index([projetId])
 }
 
 enum StatutDevisEmis {
@@ -1319,8 +1431,11 @@ model DevisEmis {
 
   lignes   LigneDocument[]
   factures FactureEmise[]
+  projetId String?
+  projet   Projet?         @relation(fields: [projetId], references: [id], onDelete: SetNull)
 
   @@index([annee])
+  @@index([projetId])
 }
 
 // Facture émise par l'EMI4M, numérotée sans trou (F-2026-001) : non modifiable une fois
@@ -1344,10 +1459,13 @@ model FactureEmise {
   pdfDriveFileId String?
   pdfUrl         String?
   creeLe         DateTime   @default(now())
+  projetId       String?
+  projet         Projet?    @relation(fields: [projetId], references: [id], onDelete: SetNull)
 
   lignes LigneDocument[]
 
   @@index([annee])
+  @@index([projetId])
 }
 
 // Une ligne d'un devis ou d'une facture.
@@ -1907,24 +2025,24 @@ model EtapeMutuelle {
 // Un bulletin importé sans salarié ou sans mois reconnu attend d'être attribué par la
 // direction. Le salarié voit les siens ; la direction voit tout et peut les envoyer par mail.
 model BulletinPaie {
-  id          String    @id @default(cuid())
-  salarieId   String?
-  salarie     User?     @relation("BulletinsPaie", fields: [salarieId], references: [id], onDelete: SetNull)
-  nom         String?   // nom et prénom du salarié (lus sur le bulletin pour un ancien salarié sans compte)
-  prenom      String?
-  matricule   String?   // matricule de paie lu sur le bulletin : retrouve le salarié si son nom change
-  mois        DateTime? @db.Date // 1er jour du mois de paie
-  contenu     Bytes
-  nomFichier  String
-  pages       Int       @default(1)
-  empreinte   String    @unique // SHA-256 du PDF : un même bulletin n'est jamais importé deux fois
-  empreintesRemplacees String[] @default([]) // versions précédentes remplacées : jamais réimportées par-dessus
-  source      String?   // fichier d'origine de l'import
-  driveFileId String?
-  driveUrl    String?
-  envoyeLe    DateTime?
-  envoyeA     String?
-  creeLe      DateTime  @default(now())
+  id                   String    @id @default(cuid())
+  salarieId            String?
+  salarie              User?     @relation("BulletinsPaie", fields: [salarieId], references: [id], onDelete: SetNull)
+  nom                  String? // nom et prénom du salarié (lus sur le bulletin pour un ancien salarié sans compte)
+  prenom               String?
+  matricule            String? // matricule de paie lu sur le bulletin : retrouve le salarié si son nom change
+  mois                 DateTime? @db.Date // 1er jour du mois de paie
+  contenu              Bytes
+  nomFichier           String
+  pages                Int       @default(1)
+  empreinte            String    @unique // SHA-256 du PDF : un même bulletin n'est jamais importé deux fois
+  empreintesRemplacees String[]  @default([]) // versions précédentes remplacées : jamais réimportées par-dessus
+  source               String? // fichier d'origine de l'import
+  driveFileId          String?
+  driveUrl             String?
+  envoyeLe             DateTime?
+  envoyeA              String?
+  creeLe               DateTime  @default(now())
 
   @@index([mois])
   @@index([salarieId, mois])

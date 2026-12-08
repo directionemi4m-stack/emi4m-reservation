@@ -66,6 +66,7 @@ export type CleIcone =
   | "reglement"
   | "projet"
   | "risques"
+  | "projets"
   | "mutuelle"
   | "paie"
   | "demandes"
@@ -221,6 +222,7 @@ export const SECTIONS: SectionNav[] = [
     liens: [
       { href: "/admin/achats", label: "Achats", icone: "achats", couleur: "ambre" },
       { href: "/admin/devis", label: "Facturation", icone: "devis", couleur: "turquoise" },
+      { href: "/admin/projets", label: "Projets", icone: "projets", couleur: "violet" },
       { href: "/admin/conventions", label: "Conventions", icone: "convention", couleur: "bleu" },
     ],
   },

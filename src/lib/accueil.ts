@@ -13,6 +13,7 @@ import { resumeSante } from "@/lib/santeTravailServeur";
 import { dateCourte, LIBELLE_TYPE_VISITE } from "@/lib/santeTravail";
 import { etatDossier, resteAFaireSalarie, statut as statutMutuelle } from "@/lib/mutuelle";
 import { libelleMois } from "@/lib/paie";
+import { etatProjets } from "@/lib/projetsServeur";
 
 export interface EtatTuile {
   statut?: string;
@@ -205,10 +206,12 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
   const mutuelleIncompletes = statutsMutuelle.filter((s) => !["COMPLET", "ENVOYE", "DISPENSE_COMPLETE"].includes(s)).length;
 
   // Bulletins de paie : mon dernier bulletin ; côté direction, ceux à attribuer et le dernier mois importé.
-  const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie] = await Promise.all([
+  const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie, projets] = await Promise.all([
     db.bulletinPaie.findFirst({ where: { salarieId: userId, mois: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }),
     estAdmin ? db.bulletinPaie.count({ where: { OR: [{ nom: null }, { mois: null }] } }) : Promise.resolve(0),
     estAdmin ? db.bulletinPaie.findFirst({ where: { mois: { not: null }, nom: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }) : Promise.resolve(null),
+    // Projets : en cours, et échéances de subventions (dépôt, bilan) proches ou dépassées.
+    estAdmin ? etatProjets() : Promise.resolve({ alertes: 0, actifs: 0 }),
   ]);
 
   return {
@@ -343,6 +346,9 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
               : "Faire un devis",
       pastille: facturesEnRetard + devisARelancer || undefined,
     },
+    "/admin/projets": projets.alertes
+      ? { statut: `${pluriel(projets.alertes, "échéance")} de subvention`, pastille: projets.alertes }
+      : { statut: projets.actifs ? `${pluriel(projets.actifs, "projet")} en cours` : "Créer un projet" },
     "/admin/parametres": { statut: "Salles, trajets…" },
   };
 }
