@@ -61,6 +61,7 @@ export default async function ProjetsPage() {
                     <span>Dépenses {euros(p.bilan.depenses + p.bilan.depensesEngagees)}</span>
                     <span>Recettes {euros(p.bilan.recettes)}</span>
                     {p.subventions.length > 0 && <span>{p.subventions.length} subvention{p.subventions.length > 1 ? "s" : ""}</span>}
+                    {p._count.evenements > 0 && <span>{p._count.evenements} événement{p._count.evenements > 1 ? "s" : ""}</span>}
                     {p._count.documents > 0 && (
                       <span className="flex items-center gap-0.5">
                         <IconPaperclip size={13} aria-hidden /> {p._count.documents}

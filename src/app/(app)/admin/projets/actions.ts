@@ -271,12 +271,47 @@ export async function retirerVersement(fd: FormData) {
   revalider(v.subvention.projetId);
 }
 
-// --- Devis et factures de l'appli rattachés au projet ---
+// --- Échéances libres ---
 
-const GENRES = ["facture", "devisRecu", "devisEmis", "factureEmise"] as const;
+export async function ajouterEcheance(_etat: EtatAction, fd: FormData): Promise<EtatAction> {
+  await exigerAdmin();
+  const projetId = champ(fd, "projetId");
+  if (!(await db.projet.findUnique({ where: { id: projetId }, select: { id: true } }))) return { succes: false, message: "Ce projet n'existe plus." };
+  const libelle = champ(fd, "libelle").slice(0, 120);
+  if (!libelle) return { succes: false, message: "Indiquez ce qu'il faut faire (ex. « Envoyer la convention signée »)." };
+  const date = lireDate(fd, "date");
+  if (!date) return { succes: false, message: "Indiquez la date." };
+  await db.echeanceProjet.create({ data: { projetId, libelle, date } });
+  revalider(projetId);
+  revalidatePath("/accueil");
+  return { succes: true, message: "Échéance ajoutée." };
+}
+
+// Cochée faite (ou décochée).
+export async function basculerEcheance(fd: FormData) {
+  await exigerAdmin();
+  const e = await db.echeanceProjet.findUnique({ where: { id: champ(fd, "id") }, select: { id: true, projetId: true, faiteLe: true } });
+  if (!e) return;
+  await db.echeanceProjet.update({ where: { id: e.id }, data: { faiteLe: e.faiteLe ? null : new Date() } });
+  revalider(e.projetId);
+  revalidatePath("/accueil");
+}
+
+export async function supprimerEcheance(fd: FormData) {
+  await exigerAdmin();
+  const e = await db.echeanceProjet.findUnique({ where: { id: champ(fd, "id") }, select: { id: true, projetId: true } });
+  if (!e) return;
+  await db.echeanceProjet.delete({ where: { id: e.id } });
+  revalider(e.projetId);
+  revalidatePath("/accueil");
+}
+
+// --- Devis, factures et événements de l'appli rattachés au projet ---
+
+const GENRES = ["facture", "devisRecu", "devisEmis", "factureEmise", "evenement"] as const;
 type Genre = (typeof GENRES)[number];
 
-// Rattache (ou détache, sans projetId) un devis ou une facture déjà dans l'appli.
+// Rattache (ou détache, sans projetId) un devis, une facture ou un événement de la Saison.
 export async function lierAuProjet(fd: FormData) {
   await exigerAdmin();
   // « facture:clx… » (liste de choix) ou genre et elementId séparés (bouton « Détacher »).
@@ -290,8 +325,10 @@ export async function lierAuProjet(fd: FormData) {
   if (genre === "facture") await db.facture.update({ where: { id }, data });
   else if (genre === "devisRecu") await db.devisRecu.update({ where: { id }, data });
   else if (genre === "devisEmis") await db.devisEmis.update({ where: { id }, data });
+  else if (genre === "evenement") await db.evenementSaison.update({ where: { id }, data });
   else await db.factureEmise.update({ where: { id }, data });
   revalider(projetId ?? (retour || undefined));
+  if (genre === "evenement") revalidatePath(`/saison/${id}`);
   revalidatePath("/admin/achats", "layout");
   revalidatePath("/admin/devis", "layout");
 }

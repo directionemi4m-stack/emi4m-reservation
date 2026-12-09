@@ -4,6 +4,8 @@ import { useRef, useState, useTransition } from "react";
 import { IconCamera, IconFileTypePdf, IconPhoto } from "@tabler/icons-react";
 import { analyserDevisRecu, archiverDevisRecu } from "@/app/(app)/admin/devis/actions";
 import { useScanner } from "@/components/scan/EditeurScan";
+import { erreurTaille } from "@/lib/envoi";
+import { joindreFichiers } from "@/lib/envoiClient";
 
 const champClass =
   "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30";
@@ -45,8 +47,12 @@ export function AjoutDevisRecu({ fournisseurs }: { fournisseurs: string[] }) {
     setFichiers({ type: "pdf", fichier: f });
     setDate(aujourdHui());
     const donnees = new FormData();
-    donnees.append("fichiers", f);
     demarrerAnalyse(async () => {
+      try {
+        await joindreFichiers(donnees, "fichiers", [{ contenu: f, nom: f.name }]);
+      } catch {
+        // Lecture impossible : les champs seront simplement à remplir à la main.
+      }
       const p = await analyserDevisRecu(donnees);
       if (p.fournisseur) setFournisseur(p.fournisseur);
       if (p.date) setDate(p.date);
@@ -69,15 +75,26 @@ export function AjoutDevisRecu({ fournisseurs }: { fournisseurs: string[] }) {
 
   function archiver() {
     if (!fichiers) return;
+    const trop = erreurTaille(fichiers.type === "pdf" ? fichiers.fichier.size : fichiers.pages.reduce((s, p) => s + p.size, 0));
+    if (trop) {
+      setMessage({ ok: false, texte: trop });
+      return;
+    }
     const donnees = new FormData();
-    if (fichiers.type === "pdf") donnees.append("fichiers", fichiers.fichier);
-    else fichiers.pages.forEach((p, i) => donnees.append("fichiers", p, `page-${i + 1}.jpg`));
+    const liste =
+      fichiers.type === "pdf" ? [{ contenu: fichiers.fichier, nom: fichiers.fichier.name }] : fichiers.pages.map((p, i) => ({ contenu: p, nom: `page-${i + 1}.jpg` }));
     donnees.set("fournisseur", fournisseur);
     donnees.set("date", date);
     donnees.set("montant", montant);
     donnees.set("objet", objet);
     donnees.set("valableJusquAu", validite);
     demarrerEnvoi(async () => {
+      try {
+        await joindreFichiers(donnees, "fichiers", liste);
+      } catch (e) {
+        setMessage({ ok: false, texte: e instanceof Error ? e.message : "L'envoi du fichier a échoué." });
+        return;
+      }
       const r = await archiverDevisRecu(donnees);
       setMessage({ ok: r.succes, texte: r.message ?? "" });
       if (r.succes) reinitialiser();

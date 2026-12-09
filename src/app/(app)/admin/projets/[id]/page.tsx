@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { IconAlertTriangle, IconArrowLeft, IconBrandGoogleDrive, IconExternalLink } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowLeft, IconBrandGoogleDrive, IconExternalLink, IconPlus, IconSquare, IconSquareCheck } from "@tabler/icons-react";
 import { db } from "@/lib/db";
 import { etatDevis, euros, LIBELLE_ETAT, totalDocument } from "@/lib/devis";
 import { COULEUR_STATUT, COULEUR_SUBVENTION, LIBELLE_STATUT, LIBELLE_SUBVENTION, LIBELLE_TYPE, montantSaisi } from "@/lib/projets";
 import { aujourdHuiUTC, syntheseProjet } from "@/lib/projetsServeur";
-import { lierAuProjet, ouvrirDossierProjet, retirerVersement, supprimerProjet, supprimerSubvention } from "../actions";
+import { TYPES_EVENEMENT_SAISON } from "@/lib/saison";
+import { acceptePassages } from "@/lib/programmes";
+import { basculerEcheance, lierAuProjet, ouvrirDossierProjet, retirerVersement, supprimerEcheance, supprimerProjet, supprimerSubvention } from "../actions";
 import {
   DocumentsProjet,
   FormConfirme,
   ModifierProjet,
   ModifierSubvention,
   NouveauVersement,
+  NouvelleEcheance,
   NouvelleSubvention,
 } from "@/components/projets/FormulairesProjet";
 
@@ -20,16 +23,20 @@ const dateCourte = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 const carte = "flex flex-col gap-3 rounded-lg bg-white p-4 shadow-sm";
 const titreCarte = "text-sm font-semibold text-brand-slate";
+const typeEvenement = (t: string) => TYPES_EVENEMENT_SAISON.find((x) => x.valeur === t)?.label ?? "Événement";
+const boutonLien = "flex items-center gap-1 rounded-md border border-brand-accent px-3 py-1.5 text-sm font-medium text-brand-accent hover:bg-brand-accent/5";
 
 export default async function ProjetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const aujourdHui = aujourdHuiUTC();
-  const [projet, factures, devisRecus, devisEmis, facturesEmises] = await Promise.all([
+  const [projet, factures, devisRecus, devisEmis, facturesEmises, evenements] = await Promise.all([
     db.projet.findUnique({
       where: { id },
       include: {
         documents: { orderBy: { ajouteLe: "desc" } },
         subventions: { orderBy: { creeLe: "asc" }, include: { versements: { orderBy: { date: "asc" } } } },
+        echeances: { orderBy: [{ date: "asc" }, { creeLe: "asc" }] },
+        evenements: { orderBy: { date: "asc" }, select: { id: true, type: true, titre: true, date: true, lieuPrecis: true, lieu: { select: { nom: true } } } },
         factures: { orderBy: { date: "desc" }, select: { id: true, date: true, fournisseur: true, objet: true, montantCentimes: true, nomFichier: true, url: true, payeeLe: true } },
         devisRecus: { orderBy: { date: "desc" }, select: { id: true, date: true, fournisseur: true, objet: true, montantCentimes: true, statut: true, url: true, factureId: true } },
         devisEmis: { orderBy: { dateDevis: "desc" }, select: { id: true, numero: true, clientNom: true, objet: true, statut: true, valableJusquAu: true, lignes: { select: { quantite: true, prixUnitaireCentimes: true } } } },
@@ -41,6 +48,13 @@ export default async function ProjetPage({ params }: { params: Promise<{ id: str
     db.devisRecu.findMany({ where: { projetId: null }, orderBy: { date: "desc" }, take: 100, select: { id: true, date: true, fournisseur: true, objet: true } }),
     db.devisEmis.findMany({ where: { projetId: null }, orderBy: { dateDevis: "desc" }, take: 100, select: { id: true, numero: true, clientNom: true } }),
     db.factureEmise.findMany({ where: { projetId: null }, orderBy: { dateFacture: "desc" }, take: 100, select: { id: true, numero: true, clientNom: true } }),
+    // Événements de la Saison des six derniers mois et à venir, pas encore dans un projet.
+    db.evenementSaison.findMany({
+      where: { projetId: null, date: { gte: new Date(aujourdHui.getTime() - 183 * 86_400_000) } },
+      orderBy: { date: "asc" },
+      take: 150,
+      select: { id: true, type: true, titre: true, date: true },
+    }),
   ]);
   if (!projet) notFound();
 
@@ -126,6 +140,41 @@ export default async function ProjetPage({ params }: { params: Promise<{ id: str
             <IconAlertTriangle size={16} aria-hidden /> {a.texte}
           </p>
         ))}
+      </section>
+
+      {/* Échéances */}
+      <section className={carte}>
+        <h2 className={titreCarte}>Échéances</h2>
+        {projet.echeances.length === 0 && <p className="text-sm text-slate-500">Aucune échéance. Ajoutez les dates à ne pas manquer : envoi d&apos;une convention, réunion, répétition générale…</p>}
+        <ul className="flex flex-col divide-y divide-slate-100 text-sm">
+          {projet.echeances.map((e) => {
+            const jours = Math.round((e.date.getTime() - aujourdHui.getTime()) / 86_400_000);
+            const couleur = e.faiteLe ? "text-slate-400" : jours < 0 ? "text-status-occupee" : jours <= 15 ? "text-status-attente" : "text-slate-500";
+            return (
+              <li key={e.id} className="flex items-center gap-2 py-1.5">
+                <form action={basculerEcheance}>
+                  <input type="hidden" name="id" value={e.id} />
+                  <button type="submit" aria-label={e.faiteLe ? "Marquer à faire" : "Marquer faite"} title={e.faiteLe ? "Marquer à faire" : "Marquer faite"} className="text-slate-400 hover:text-brand-accent">
+                    {e.faiteLe ? <IconSquareCheck size={20} className="text-status-dispo" aria-hidden /> : <IconSquare size={20} aria-hidden />}
+                  </button>
+                </form>
+                <span className={`min-w-0 flex-1 ${e.faiteLe ? "text-slate-400 line-through" : "text-slate-800"}`}>{e.libelle}</span>
+                <span className={`text-xs tabular-nums ${couleur}`}>
+                  {dateCourte(e.date)}
+                  {!e.faiteLe && jours < 0 && " · en retard"}
+                </span>
+                <FormConfirme action={supprimerEcheance} champs={{ id: e.id }} confirmation={`Retirer l'échéance « ${e.libelle} » ?`}>
+                  Retirer
+                </FormConfirme>
+              </li>
+            );
+          })}
+        </ul>
+        <NouvelleEcheance projetId={projet.id} />
+        <p className="text-xs text-slate-400">
+          Rappel par mail et notification 7 jours avant, la veille, puis tous les 3 jours en retard, tant que ce n&apos;est pas coché. Les dates des
+          subventions (dépôt, bilan) sont rappelées de la même façon.
+        </p>
       </section>
 
       {/* Bilan */}
@@ -262,9 +311,57 @@ export default async function ProjetPage({ params }: { params: Promise<{ id: str
         />
       </section>
 
+      {/* Événements de la Saison */}
+      <section className={carte}>
+        <h2 className={titreCarte}>Événements de la Saison</h2>
+        {projet.evenements.length === 0 && <p className="text-sm text-slate-500">Aucun concert ni événement rattaché.</p>}
+        <ul className="flex flex-col divide-y divide-slate-100 text-sm">
+          {projet.evenements.map((ev) => (
+            <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <Link href={acceptePassages(ev.type) ? `/saison/${ev.id}` : "/saison"} className="min-w-0 text-slate-700 hover:text-brand-accent">
+                {dateCourte(ev.date)} · {typeEvenement(ev.type)} · {ev.titre}
+                {(ev.lieuPrecis || ev.lieu) && <span className="text-xs text-slate-400"> · {[ev.lieuPrecis, ev.lieu?.nom].filter(Boolean).join(", ")}</span>}
+              </Link>
+              {detacher("evenement", ev.id)}
+            </li>
+          ))}
+        </ul>
+        {evenements.length > 0 && (
+          <form action={lierAuProjet} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="projetId" value={projet.id} />
+            <select name="element" required defaultValue="" aria-label="Événement à rattacher" className="min-w-0 max-w-full flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
+              <option value="" disabled>
+                Rattacher un événement de la Saison…
+              </option>
+              {evenements.map((ev) => (
+                <option key={ev.id} value={`evenement:${ev.id}`}>
+                  {dateCourte(ev.date)} · {typeEvenement(ev.type)} · {ev.titre}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="rounded-md border border-brand-accent px-3 py-1.5 text-sm font-medium text-brand-accent hover:bg-brand-accent/5">
+              Rattacher
+            </button>
+          </form>
+        )}
+        <p className="text-xs text-slate-400">
+          Un nouveau concert se crée dans la <Link href="/saison" className="underline">Saison</Link> ; rattachez-le ensuite ici.
+        </p>
+      </section>
+
       {/* Devis et factures */}
       <section className={carte}>
-        <h2 className={titreCarte}>Devis et factures</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className={titreCarte}>Devis et factures</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/admin/devis/nouveau?projet=${projet.id}`} className={boutonLien}>
+              <IconPlus size={15} aria-hidden /> Nouveau devis
+            </Link>
+            <Link href={`/admin/devis/factures/nouvelle?projet=${projet.id}`} className={boutonLien}>
+              <IconPlus size={15} aria-hidden /> Nouvelle facture
+            </Link>
+          </div>
+        </div>
         <div className="flex flex-col gap-1">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Dépenses</h3>
           {projet.factures.length + projet.devisRecus.length === 0 && <p className="text-sm text-slate-500">Aucune facture ni devis de fournisseur.</p>}
@@ -382,8 +479,9 @@ export default async function ProjetPage({ params }: { params: Promise<{ id: str
           </button>
         </form>
         <p className="text-xs text-slate-400">
-          Une nouvelle facture s&apos;archive dans <Link href="/admin/achats" className="underline">Achats</Link>, un nouveau devis se fait dans{" "}
-          <Link href="/admin/devis" className="underline">Facturation</Link> ; rattachez-les ensuite ici.
+          « Nouveau devis » et « Nouvelle facture » (de l&apos;école) sont rattachés d&apos;office, comme la facture tirée d&apos;un devis du projet. Une
+          facture ou un devis de fournisseur s&apos;archive dans <Link href="/admin/achats" className="underline">Achats</Link> ou{" "}
+          <Link href="/admin/devis/recus" className="underline">Devis reçus</Link>, puis se rattache ici.
         </p>
       </section>
 

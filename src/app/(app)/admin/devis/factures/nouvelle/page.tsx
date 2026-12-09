@@ -9,25 +9,34 @@ const aujourdHui = () => new Date(`${new Date().toLocaleDateString("fr-CA", { ti
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 // Nouvelle facture : reprise du devis accepté (lignes modifiables : heures réellement faites…),
-// ou facture libre.
-export default async function NouvelleFacturePage({ searchParams }: { searchParams: Promise<{ devis?: string }> }) {
-  const { devis: devisId } = await searchParams;
-  const [devis, rubriques, clients, coordonnees] = await Promise.all([
+// ou facture libre (depuis la fiche d'un projet, ?projet=… : rattachée à ce projet).
+export default async function NouvelleFacturePage({ searchParams }: { searchParams: Promise<{ devis?: string; projet?: string }> }) {
+  const { devis: devisId, projet: projetId } = await searchParams;
+  const [devis, rubriques, clients, coordonnees, projet] = await Promise.all([
     devisId ? chargerDevis(devisId) : Promise.resolve(null),
     db.rubriquePrestation.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } }),
     clientsConnus(),
     lireCoordonnees(),
+    projetId ? db.projet.findUnique({ where: { id: projetId }, select: { id: true, titre: true } }) : Promise.resolve(null),
   ]);
   const date = aujourdHui();
   return (
     <div className="flex flex-col gap-3">
       <div>
-        {devis && (
+        {devis ? (
           <Link href={`/admin/devis/${devis.id}`} className="text-sm text-brand-accent hover:underline">
             ‹ Devis {devis.numero}
           </Link>
+        ) : (
+          projet && (
+            <Link href={`/admin/projets/${projet.id}`} className="text-sm text-brand-accent hover:underline">
+              ‹ Projet {projet.titre}
+            </Link>
+          )
         )}
-        <h2 className="mt-1 text-lg font-semibold text-brand-slate">{devis ? `Facture du devis ${devis.numero}` : "Nouvelle facture"}</h2>
+        <h2 className="mt-1 text-lg font-semibold text-brand-slate">
+          {devis ? `Facture du devis ${devis.numero}` : projet ? `Nouvelle facture pour le projet ${projet.titre}` : "Nouvelle facture"}
+        </h2>
         {devis && (
           <p className="text-sm text-slate-500">
             Tout est repris du devis. Ajustez si besoin (heures réellement faites, frais…) avant d&apos;émettre.
@@ -43,6 +52,7 @@ export default async function NouvelleFacturePage({ searchParams }: { searchPara
         type="FACTURE"
         valeurs={{
           devisId: devis?.id,
+          projetId: projet?.id,
           clientNom: devis?.clientNom ?? "",
           clientAdresse: devis?.clientAdresse ?? "",
           clientEmail: devis?.clientEmail ?? "",
@@ -56,7 +66,7 @@ export default async function NouvelleFacturePage({ searchParams }: { searchPara
         rubriques={rubriques}
         clients={clients}
         conditionsParDefaut={coordonnees.conditionsPaiement || CONDITIONS_DEFAUT}
-        annuler={devis ? `/admin/devis/${devis.id}` : "/admin/devis/factures"}
+        annuler={devis ? `/admin/devis/${devis.id}` : projet ? `/admin/projets/${projet.id}` : "/admin/devis/factures"}
       />
     </div>
   );

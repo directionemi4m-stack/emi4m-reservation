@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertesSubvention, bilanProjet, nomDossierProjet } from "./projets";
+import { alerteEcheance, alertesSubvention, bilanProjet, dateARappeler, doitRappeler, nomDossierProjet } from "./projets";
 
 const jour = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const base = { financeur: "Département", accordeCentimes: null, bilanAvant: null, bilanRenduLe: null, verseCentimes: 0 };
@@ -66,5 +66,53 @@ describe("nomDossierProjet", () => {
   it("retire les caractères interdits dans le Drive", () => {
     expect(nomDossierProjet("Le Chantoir : chœur / orchestre")).toBe("Le Chantoir chœur orchestre");
     expect(nomDossierProjet("  ")).toBe("Projet");
+  });
+});
+
+describe("alerteEcheance", () => {
+  const auj = jour("2026-12-09");
+  it("signale une échéance proche ou dépassée, sauf si elle est faite", () => {
+    expect(alerteEcheance({ libelle: "Envoyer la convention", date: jour("2026-12-15"), faiteLe: null }, auj)).toEqual({ texte: "Envoyer la convention avant le 15 déc.", enRetard: false });
+    expect(alerteEcheance({ libelle: "Réunion", date: jour("2026-12-01"), faiteLe: null }, auj)?.enRetard).toBe(true);
+    expect(alerteEcheance({ libelle: "Réunion", date: jour("2026-12-01"), faiteLe: jour("2026-12-01") }, auj)).toBeNull();
+    expect(alerteEcheance({ libelle: "Bilan", date: jour("2027-03-01"), faiteLe: null }, auj)).toBeNull();
+  });
+});
+
+describe("doitRappeler", () => {
+  const date = jour("2026-12-20");
+  it("rappelle 7 jours avant, pas plus tôt", () => {
+    expect(doitRappeler(date, jour("2026-12-12"), null)).toBe(false);
+    expect(doitRappeler(date, jour("2026-12-13"), null)).toBe(true);
+  });
+  it("puis seulement la veille", () => {
+    expect(doitRappeler(date, jour("2026-12-14"), jour("2026-12-13"))).toBe(false);
+    expect(doitRappeler(date, jour("2026-12-19"), jour("2026-12-13"))).toBe(true);
+    expect(doitRappeler(date, jour("2026-12-20"), jour("2026-12-19"))).toBe(false);
+  });
+  it("une fois en retard, tous les 3 jours", () => {
+    expect(doitRappeler(date, jour("2026-12-21"), jour("2026-12-19"))).toBe(false);
+    expect(doitRappeler(date, jour("2026-12-22"), jour("2026-12-19"))).toBe(true);
+    expect(doitRappeler(date, jour("2026-12-24"), jour("2026-12-22"))).toBe(false);
+    expect(doitRappeler(date, jour("2026-12-25"), jour("2026-12-22"))).toBe(true);
+  });
+  it("jamais deux fois le même jour", () => {
+    expect(doitRappeler(date, jour("2026-12-13"), jour("2026-12-13"))).toBe(false);
+  });
+  it("repart de zéro si la date a été repoussée", () => {
+    expect(doitRappeler(jour("2027-01-15"), jour("2027-01-09"), jour("2026-12-19"))).toBe(true);
+  });
+  it("une échéance découverte la veille est rappelée tout de suite", () => {
+    expect(doitRappeler(date, jour("2026-12-19"), null)).toBe(true);
+  });
+});
+
+describe("dateARappeler", () => {
+  const s = { financeur: "DRAC", dateLimite: jour("2027-01-10"), bilanAvant: jour("2027-06-30"), bilanRenduLe: null };
+  it("le dépôt tant que le dossier n'est pas déposé, puis le bilan une fois accordée", () => {
+    expect(dateARappeler({ ...s, statut: "A_DEPOSER" })?.date).toEqual(jour("2027-01-10"));
+    expect(dateARappeler({ ...s, statut: "DEPOSEE" })).toBeNull();
+    expect(dateARappeler({ ...s, statut: "ACCORDEE" })?.date).toEqual(jour("2027-06-30"));
+    expect(dateARappeler({ ...s, statut: "ACCORDEE", bilanRenduLe: jour("2027-06-01") })).toBeNull();
   });
 });

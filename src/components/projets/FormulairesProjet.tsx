@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { IconPaperclip, IconPlus } from "@tabler/icons-react";
 import {
   ajouterDocumentProjet,
+  ajouterEcheance,
   ajouterVersement,
   creerProjet,
   enregistrerSubvention,
@@ -403,6 +404,43 @@ export function NouveauVersement({ subventionId, aujourdHui }: { subventionId: s
       </label>
       <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
         {enCours ? "…" : "Enregistrer"}
+      </button>
+      <button type="button" onClick={() => setOuvert(false)} className="text-xs text-slate-500 hover:underline">
+        Annuler
+      </button>
+      {etat.message && !etat.succes && <p className="w-full text-xs text-status-occupee">{etat.message}</p>}
+    </form>
+  );
+}
+
+// Nouvelle échéance libre : ce qu'il faut faire, et pour quand.
+export function NouvelleEcheance({ projetId }: { projetId: string }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [etat, action, enCours] = useActionState(async (prec: EtatAction, fd: FormData) => {
+    const r = await ajouterEcheance(prec, fd);
+    if (r.succes) setOuvert(false);
+    return r;
+  }, { succes: true } as EtatAction);
+  if (!ouvert) {
+    return (
+      <button type="button" onClick={() => setOuvert(true)} className="flex w-fit items-center gap-1 text-sm font-medium text-brand-accent hover:underline">
+        <IconPlus size={16} aria-hidden /> Ajouter une échéance
+      </button>
+    );
+  }
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2 rounded-md bg-slate-50 p-2">
+      <input type="hidden" name="projetId" value={projetId} />
+      <label className={`${etiquette} min-w-48 flex-1`}>
+        À faire
+        <input name="libelle" required maxLength={120} autoFocus placeholder="Ex. Envoyer la convention signée au collège" className={champClass} />
+      </label>
+      <label className={etiquette}>
+        Pour le
+        <input type="date" name="date" required className={champClass} />
+      </label>
+      <button type="submit" aria-busy={enCours} disabled={enCours} className="rounded-md bg-brand-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+        {enCours ? "…" : "Ajouter"}
       </button>
       <button type="button" onClick={() => setOuvert(false)} className="text-xs text-slate-500 hover:underline">
         Annuler

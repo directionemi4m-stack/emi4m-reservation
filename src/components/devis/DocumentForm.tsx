@@ -31,6 +31,7 @@ interface LigneSaisie {
 export interface ValeursDocument {
   id?: string;
   devisId?: string;
+  projetId?: string; // créé depuis la fiche d'un projet : il y est rattaché
   clientNom: string;
   clientAdresse: string;
   clientEmail: string;
@@ -103,6 +104,7 @@ export function DocumentForm({
     <form action={action} className="flex flex-col gap-4">
       {valeurs.id && <input type="hidden" name="id" value={valeurs.id} />}
       {valeurs.devisId && <input type="hidden" name="devisId" value={valeurs.devisId} />}
+      {valeurs.projetId && <input type="hidden" name="projetId" value={valeurs.projetId} />}
 
       <section className="grid gap-3 rounded-lg bg-white p-4 shadow-sm sm:grid-cols-2">
         <h2 className="text-sm font-semibold text-brand-slate sm:col-span-2">Client</h2>

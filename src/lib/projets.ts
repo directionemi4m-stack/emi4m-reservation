@@ -89,6 +89,32 @@ export function alertesSubvention(s: SubventionPourAlerte, aujourdHui: Date): Al
   return alertes;
 }
 
+// Échéance libre d'un projet, pas encore faite : signalée comme celles des subventions.
+export function alerteEcheance(e: { libelle: string; date: Date; faiteLe: Date | null }, aujourdHui: Date): Alerte | null {
+  return e.faiteLe ? null : echeance(e.date, aujourdHui, e.libelle);
+}
+
+// Rappel par mail et notification d'une date à tenir : 7 jours avant, la veille, puis tous
+// les 3 jours une fois en retard. rappelLe : jour du dernier rappel (null : jamais).
+export const JOURS_RAPPEL = 7;
+export function doitRappeler(date: Date, aujourdHui: Date, rappelLe: Date | null): boolean {
+  const jours = Math.round((date.getTime() - aujourdHui.getTime()) / JOUR);
+  if (jours > JOURS_RAPPEL) return false;
+  // Jamais rappelée, ou rappelée pour une date plus lointaine (la date a changé depuis).
+  if (!rappelLe || Math.round((date.getTime() - rappelLe.getTime()) / JOUR) > JOURS_RAPPEL) return true;
+  const depuis = Math.round((aujourdHui.getTime() - rappelLe.getTime()) / JOUR);
+  if (depuis <= 0) return false;
+  if (jours >= 0) return jours <= 1 && Math.round((date.getTime() - rappelLe.getTime()) / JOUR) > 1;
+  return depuis >= 3;
+}
+
+// La date que rappelle une subvention : le dépôt du dossier, ou le bilan à rendre.
+export function dateARappeler(s: { statut: StatutSubvention; dateLimite: Date | null; bilanAvant: Date | null; bilanRenduLe: Date | null; financeur: string }) {
+  if (s.statut === "A_DEPOSER" && s.dateLimite) return { date: s.dateLimite, quoi: `Déposer le dossier de subvention ${s.financeur}` };
+  if (s.statut === "ACCORDEE" && s.bilanAvant && !s.bilanRenduLe) return { date: s.bilanAvant, quoi: `Rendre le bilan de la subvention ${s.financeur}` };
+  return null;
+}
+
 export interface ElementsBilan {
   depensesPrevuesCentimes: number | null;
   recettesPrevuesCentimes: number | null;

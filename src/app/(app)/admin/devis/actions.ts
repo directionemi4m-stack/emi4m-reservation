@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { ajouterJours, ECHEANCE_JOURS, lireCentimes, lireLignes, nomFichierDocument, prochainNumero, VALIDITE_JOURS, type Ligne } from "@/lib/devis";
 import { devinerFacture, nomFichierFacture, normaliserNomFichier } from "@/lib/factures";
 import { photosEnPdf } from "@/lib/photoEnPdf";
+import { fichiersDuFormulaire } from "@/lib/envoiServeur";
 import { deposerDocumentDevis, estJetonRevoqueOuExpire, mettreALaCorbeilleDrive, rangerDocumentDevis, renommerFichierDrive } from "@/lib/drive";
 import { archiverPdfDevis, archiverPdfFacture, pdfFacture } from "@/lib/devisServeur";
 import { envoyerMailDocument } from "@/lib/mail";
@@ -53,14 +54,18 @@ const TAILLE_MAX = 10 * 1024 * 1024;
 const estPdf = (o: Uint8Array) => Buffer.from(o.subarray(0, 5)).toString() === "%PDF-";
 const estJpeg = (o: Uint8Array) => o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff;
 async function fichiersEnPdf(fd: FormData, nom = "fichiers"): Promise<Buffer | null | { erreur: string }> {
-  const fichiers = await Promise.all(
-    fd.getAll(nom).filter((f): f is File => f instanceof File && f.size > 0).map(async (f) => new Uint8Array(await f.arrayBuffer()))
-  );
+  const fichiers = await Promise.all((await fichiersDuFormulaire(fd, nom)).map(async (f) => new Uint8Array(await f.arrayBuffer())));
   if (fichiers.length === 0) return null;
   if (fichiers.reduce((s, f) => s + f.length, 0) > TAILLE_MAX) return { erreur: "Fichiers trop lourds (10 Mo au total)." };
   if (fichiers.length === 1 && estPdf(fichiers[0])) return Buffer.from(fichiers[0]);
   if (fichiers.every(estJpeg)) return Buffer.from(await photosEnPdf(fichiers));
   return { erreur: "Envoyez un PDF, ou des photos." };
+}
+
+// Projet de la fiche d'où l'on a créé le devis ou la facture (s'il existe encore).
+async function projetValide(fd: FormData) {
+  const id = optionnel(fd, "projetId", 40);
+  return id && (await db.projet.findUnique({ where: { id }, select: { id: true } })) ? id : null;
 }
 
 // ===================== Devis émis =====================
@@ -107,8 +112,9 @@ export async function enregistrerDevis(_etat: EtatAction, fd: FormData): Promise
     redirect(`/admin/devis/${id}`);
   }
   const annee = dateDevis.getUTCFullYear();
+  const projetId = await projetValide(fd);
   const cree = await db.devisEmis.create({
-    data: { ...donnees, annee, numero: await nouveauNumero("D", annee), lignes: { create: creerLignes(lus.lignes) } },
+    data: { ...donnees, annee, numero: await nouveauNumero("D", annee), projetId, lignes: { create: creerLignes(lus.lignes) } },
   });
   revalider();
   redirect(`/admin/devis/${cree.id}`);
@@ -142,6 +148,7 @@ export async function dupliquerDevis(fd: FormData) {
       datePrestation: d.datePrestation,
       conditions: d.conditions,
       notes: d.notes,
+      projetId: d.projetId,
       lignes: { create: d.lignes.map(({ designation, quantite, unite, prixUnitaireCentimes, ordre }) => ({ designation, quantite, unite, prixUnitaireCentimes, ordre })) },
     },
   });
@@ -245,7 +252,10 @@ export async function emettreFacture(_etat: EtatAction, fd: FormData): Promise<E
   const lus = lignesDuFormulaire(fd);
   if ("erreur" in lus) return { succes: false, message: lus.erreur };
   const devisId = optionnel(fd, "devisId", 40);
-  if (devisId && !(await db.devisEmis.findUnique({ where: { id: devisId } }))) return { succes: false, message: "Devis introuvable." };
+  const devis = devisId ? await db.devisEmis.findUnique({ where: { id: devisId }, select: { projetId: true } }) : null;
+  if (devisId && !devis) return { succes: false, message: "Devis introuvable." };
+  // La facture d'un devis rattaché à un projet y est rattachée elle aussi.
+  const projetId = (await projetValide(fd)) ?? devis?.projetId ?? null;
   const dateFacture = dateOu(fd, "dateFacture", aujourdHui());
   const annee = dateFacture.getUTCFullYear();
 
@@ -257,6 +267,7 @@ export async function emettreFacture(_etat: EtatAction, fd: FormData): Promise<E
           numero: await nouveauNumero("F", annee),
           annee,
           devisId,
+          projetId,
           dateFacture,
           echeance: dateOu(fd, "echeance", ajouterJours(dateFacture, ECHEANCE_JOURS)),
           clientNom,
@@ -374,8 +385,8 @@ const SOUS_DOSSIER = { EN_ATTENTE: "En attente", SIGNE: "Signés", ABANDONNE: "A
 // Lit le texte d'un devis PDF pour proposer fournisseur, date et montant (comme pour les factures).
 export async function analyserDevisRecu(fd: FormData): Promise<{ date: string | null; fournisseur: string | null; montantCentimes: number | null }> {
   await exigerAdmin();
-  const fichier = fd.get("fichiers");
-  if (fichier instanceof File && fichier.size > 0 && fichier.size <= TAILLE_MAX) {
+  const [fichier] = await fichiersDuFormulaire(fd, "fichiers");
+  if (fichier && fichier.size <= TAILLE_MAX) {
     const octets = new Uint8Array(await fichier.arrayBuffer());
     if (estPdf(octets)) {
       try {

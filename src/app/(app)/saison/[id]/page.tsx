@@ -33,6 +33,7 @@ export default async function ProgrammeEvenementPage({
     where: { id },
     include: {
       lieu: true,
+      projet: { select: { id: true, titre: true } },
       inscriptions: {
         orderBy: [{ ordre: "asc" }, { creeLe: "asc" }],
         include: { prof: true, morceaux: { orderBy: { ordre: "asc" } } },
@@ -82,6 +83,14 @@ export default async function ProgrammeEvenementPage({
         </p>
         <p className="text-sm text-slate-600">{libelleLieu(evenement.lieu?.nom, evenement.lieuPrecis) || "Lieu à préciser"}</p>
         {evenement.description && <p className="mt-1 text-sm text-slate-500">{evenement.description}</p>}
+        {estAdmin && evenement.projet && (
+          <p className="mt-1 text-sm text-slate-600">
+            Projet :{" "}
+            <Link href={`/admin/projets/${evenement.projet.id}`} className="font-medium text-brand-accent hover:underline">
+              {evenement.projet.titre}
+            </Link>
+          </p>
+        )}
       </div>
 
       <div className="rounded-lg bg-white p-4 shadow-sm">

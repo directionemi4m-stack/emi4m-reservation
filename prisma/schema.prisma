@@ -836,8 +836,12 @@ model EvenementSaison {
   sceneId      String?
   scene        SceneConcert?              @relation(fields: [sceneId], references: [id], onDelete: SetNull)
   plans        PlanScene[]
+  // Projet de l'école dont fait partie l'événement (direction).
+  projetId     String?
+  projet       Projet?                    @relation(fields: [projetId], references: [id], onDelete: SetNull)
 
   @@index([date])
+  @@index([projetId])
 }
 
 // Un élève inscrit par son prof à une heure musicale.
@@ -1139,8 +1143,26 @@ model Projet {
   devisRecus     DevisRecu[]
   devisEmis      DevisEmis[]
   facturesEmises FactureEmise[]
+  echeances      EcheanceProjet[]
+  evenements     EvenementSaison[]
 
   @@index([statut])
+}
+
+// Échéance libre d'un projet (« envoyer la convention signée », « réunion bilan »…) : signalée
+// 15 jours avant, rappelée par mail et notification 7 jours avant, la veille, puis tous les
+// 3 jours en retard tant qu'elle n'est pas cochée faite.
+model EcheanceProjet {
+  id       String    @id @default(cuid())
+  projetId String
+  projet   Projet    @relation(fields: [projetId], references: [id], onDelete: Cascade)
+  libelle  String
+  date     DateTime  @db.Date
+  faiteLe  DateTime?
+  rappelLe DateTime? @db.Date
+  creeLe   DateTime  @default(now())
+
+  @@index([projetId])
 }
 
 // Document d'un projet (convention, compte rendu, courrier, arrêté de subvention…), rangé
@@ -1182,6 +1204,7 @@ model SubventionProjet {
   bilanAvant      DateTime?        @db.Date // compte rendu financier à rendre
   bilanRenduLe    DateTime?        @db.Date
   notes           String?
+  rappelLe        DateTime?        @db.Date // dernier rappel (mail, notification) d'une date à tenir
   creeLe          DateTime         @default(now())
 
   versements VersementSubvention[]

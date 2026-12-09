@@ -210,7 +210,7 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
     db.bulletinPaie.findFirst({ where: { salarieId: userId, mois: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }),
     estAdmin ? db.bulletinPaie.count({ where: { OR: [{ nom: null }, { mois: null }] } }) : Promise.resolve(0),
     estAdmin ? db.bulletinPaie.findFirst({ where: { mois: { not: null }, nom: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }) : Promise.resolve(null),
-    // Projets : en cours, et échéances de subventions (dépôt, bilan) proches ou dépassées.
+    // Projets : en cours, et échéances (subventions, dates à tenir) proches ou dépassées.
     estAdmin ? etatProjets() : Promise.resolve({ alertes: 0, actifs: 0 }),
   ]);
 
@@ -347,7 +347,7 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
       pastille: facturesEnRetard + devisARelancer || undefined,
     },
     "/admin/projets": projets.alertes
-      ? { statut: `${pluriel(projets.alertes, "échéance")} de subvention`, pastille: projets.alertes }
+      ? { statut: `${pluriel(projets.alertes, "échéance")} à tenir`, pastille: projets.alertes }
       : { statut: projets.actifs ? `${pluriel(projets.actifs, "projet")} en cours` : "Créer un projet" },
     "/admin/parametres": { statut: "Salles, trajets…" },
   };
