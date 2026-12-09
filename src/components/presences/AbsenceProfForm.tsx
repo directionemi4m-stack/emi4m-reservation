@@ -7,7 +7,7 @@ import {
   type EtatAbsence,
 } from "@/app/(app)/presences/[classeId]/[seanceId]/actions";
 
-type Type = "RATTRAPAGE" | "ARRET_MALADIE";
+type Type = "RATTRAPAGE" | "ARRET_MALADIE" | "CONGE";
 
 interface AbsenceExistante {
   type: Type;
@@ -59,6 +59,15 @@ export function AbsenceProfForm({
           >
             🤒 Arrêt maladie
           </button>
+          {absenceExistante?.type === "CONGE" && (
+            <button
+              type="button"
+              onClick={() => setType("CONGE")}
+              className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold ${type === "CONGE" ? "bg-violet-600 text-white" : "border border-slate-300 text-slate-600"}`}
+            >
+              🌿 Congé
+            </button>
+          )}
         </div>
 
         {type === "RATTRAPAGE" && (

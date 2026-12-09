@@ -766,3 +766,20 @@ export async function envoyerMailBulletinPaie(params: { salarie: { prenom: strin
   });
   if (resultat.rejected.filter(Boolean).length > 0) throw new Error(`Adresse refusée : ${salarie.email}`);
 }
+
+// Mail au cabinet de paie (arrêt de travail, départ), relu et envoyé par la direction depuis
+// l'appli : copie à la boîte de la direction, réponses vers elle.
+export async function envoyerMailCabinet(params: { a: string; sujet: string; message: string; pieces: { nomFichier: string; pdf: Uint8Array }[] }) {
+  const transport = creerTransporteur();
+  const resultat = await transport.sendMail({
+    to: params.a,
+    cc: EMAIL_DIRECTION,
+    from: process.env.EMAIL_FROM,
+    replyTo: EMAIL_DIRECTION,
+    subject: params.sujet,
+    text: params.message,
+    html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#2C3E50;">${h(params.message).replace(/\n/g, "<br>")}</div>`,
+    attachments: params.pieces.map((p) => ({ filename: p.nomFichier, content: Buffer.from(p.pdf), contentType: "application/pdf" })),
+  });
+  if (resultat.rejected.filter(Boolean).length > 0) throw new Error(`Adresse refusée : ${params.a}`);
+}

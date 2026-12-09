@@ -49,6 +49,8 @@ import {
   IconSend,
   IconFolderUser,
   IconFiles,
+  IconUserCog,
+  IconBandage,
 } from "@tabler/icons-react";
 import type { CleIcone, CouleurTuile } from "@/lib/navigation";
 
@@ -100,6 +102,8 @@ const ICONES: Record<CleIcone, typeof IconHome> = {
   sante: IconStethoscope,
   mutuelle: IconHeartHandshake,
   paie: IconReportMoney,
+  personnel: IconUserCog,
+  arret: IconBandage,
   demandes: IconSend,
   dossier: IconFolderUser,
   documents: IconFiles,

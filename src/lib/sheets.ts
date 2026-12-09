@@ -26,6 +26,7 @@ const LIBELLES_STATUT: Record<StatutPresence, string> = {
 const LIBELLES_TYPE_ABSENCE: Record<TypeAbsenceProf, string> = {
   RATTRAPAGE: "Rattrapage",
   ARRET_MALADIE: "Arrêt maladie",
+  CONGE: "Congé",
 };
 
 function creerClientSheets(idFeuille: string | undefined) {
@@ -101,6 +102,7 @@ const COULEURS_STATUT: Record<StatutPresence, { red: number; green: number; blue
 const COULEURS_TYPE_ABSENCE: Record<TypeAbsenceProf, { red: number; green: number; blue: number }> = {
   RATTRAPAGE: { red: 0.82, green: 0.88, blue: 0.98 },
   ARRET_MALADIE: { red: 0.96, green: 0.8, blue: 0.8 },
+  CONGE: { red: 0.9, green: 0.86, blue: 0.98 },
 };
 
 // Colore une cellule dès que son texte correspond exactement à une valeur donnée — la

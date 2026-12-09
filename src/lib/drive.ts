@@ -1105,6 +1105,38 @@ export async function deposerBulletinPaie(params: { annee: string; mois: string;
   return deposerSousRacine(RACINE_PAIE, { dossiers: [params.annee, params.mois], nomFichier: params.nomFichier, contenu: params.contenu, mimeType: "application/pdf", fichierExistantId: params.fichierExistantId });
 }
 
+// --- Dossiers du personnel (arrêts de travail, départ, entretiens) ---
+
+const RACINE_PERSONNEL = "Dossiers du personnel";
+
+// Créé une première fois à côté des autres dossiers de l'appli (ceux des contrats des profs).
+async function dossierPersonnel(drive: ReturnType<typeof google.drive>) {
+  const q = (nom: string) => `name = '${nom}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const { data } = await drive.files.list({ q: q(RACINE_PERSONNEL), fields: "files(id)" });
+  if (data.files?.[0]?.id) return data.files[0].id;
+  const voisin = (await drive.files.list({ q: q("Contrats des profs"), fields: "files(parents)" })).data.files?.[0]?.parents?.[0];
+  const { data: cree } = await drive.files.create({
+    requestBody: { name: RACINE_PERSONNEL, mimeType: "application/vnd.google-apps.folder", ...(voisin ? { parents: [voisin] } : {}) },
+    fields: "id",
+  });
+  return cree.id!;
+}
+
+// « Dossiers du personnel / RIVAL Jeanne / Arrêts de travail / 2026-12-01 Arrêt maladie.pdf »,
+// dans le Drive de la direction (non partagé).
+export async function deposerDocumentPersonnel(params: { dossierSalarie: string; rubrique: string; nomFichier: string; contenu: Uint8Array; fichierExistantId?: string | null }) {
+  const client = await creerClientDrive();
+  if (!client) return null;
+  await dossierPersonnel(client.drive);
+  return deposerSousRacine(RACINE_PERSONNEL, {
+    dossiers: [params.dossierSalarie, params.rubrique],
+    nomFichier: params.nomFichier,
+    contenu: params.contenu,
+    mimeType: "application/pdf",
+    fichierExistantId: params.fichierExistantId,
+  });
+}
+
 export async function lienDossierPaie(): Promise<string | null> {
   const client = await creerClientDrive();
   if (!client) return null;

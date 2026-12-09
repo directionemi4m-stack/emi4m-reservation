@@ -10,6 +10,7 @@ import { MAIL_DIRECTION, salariesDuRegistre } from "@/lib/clesServeur";
 import { seancesSansAppel } from "@/lib/appelsServeur";
 import { joursFeries } from "@/lib/joursFeries";
 import { resumeSante } from "@/lib/santeTravailServeur";
+import { resumeRH } from "@/lib/rhServeur";
 import { dateCourte, LIBELLE_TYPE_VISITE } from "@/lib/santeTravail";
 import { etatDossier, resteAFaireSalarie, statut as statutMutuelle } from "@/lib/mutuelle";
 import { libelleMois } from "@/lib/paie";
@@ -206,12 +207,15 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
   const mutuelleIncompletes = statutsMutuelle.filter((s) => !["COMPLET", "ENVOYE", "DISPENSE_COMPLETE"].includes(s)).length;
 
   // Bulletins de paie : mon dernier bulletin ; côté direction, ceux à attribuer et le dernier mois importé.
-  const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie, projets] = await Promise.all([
+  const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie, projets, rh, mesArrets] = await Promise.all([
     db.bulletinPaie.findFirst({ where: { salarieId: userId, mois: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }),
     estAdmin ? db.bulletinPaie.count({ where: { OR: [{ nom: null }, { mois: null }] } }) : Promise.resolve(0),
     estAdmin ? db.bulletinPaie.findFirst({ where: { mois: { not: null }, nom: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }) : Promise.resolve(null),
     // Projets : en cours, et échéances (subventions, dates à tenir) proches ou dépassées.
     estAdmin ? etatProjets() : Promise.resolve({ alertes: 0, actifs: 0 }),
+    // Suivi du personnel : arrêts déposés à vérifier, dates à tenir ; mes arrêts en cours.
+    estAdmin ? resumeRH() : Promise.resolve(null),
+    db.absenceSalarie.findMany({ where: { salarie: { userId }, fin: { gte: aujourdHui } }, orderBy: { fin: "desc" }, take: 1, select: { fin: true, statut: true } }),
   ]);
 
   return {
@@ -322,6 +326,16 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
       : resteMutuelle
         ? { statut: `${pluriel(resteMutuelle, "chose")} à faire`, pastille: resteMutuelle }
         : { statut: monDossierMutuelle.choix === "DISPENSE" ? "Dispense envoyée" : "Dossier rendu" },
+    "/admin/rh": rh
+      ? rh.aValider
+        ? { statut: `${pluriel(rh.aValider, "arrêt")} à vérifier`, pastille: rh.aValider }
+        : rh.urgentes
+          ? { statut: `${pluriel(rh.urgentes, "date")} à tenir`, pastille: rh.urgentes }
+          : { statut: rh.absents ? `${pluriel(rh.absents, "absent")} en ce moment` : rh.aFaire ? `${pluriel(rh.aFaire, "chose")} à faire` : "Tout est à jour" }
+      : {},
+    "/absences": mesArrets[0]
+      ? { statut: mesArrets[0].statut === "A_VALIDER" ? "Arrêt envoyé" : `Jusqu'au ${dateCourte(mesArrets[0].fin).replace(/ d{4}$/, "")}` }
+      : { statut: "Déposer un arrêt" },
     "/paie": { statut: monDernierBulletin?.mois ? `Dernier : ${libelleMois(monDernierBulletin.mois)}` : "Aucun bulletin" },
     "/admin/paie": bulletinsAAttribuer
       ? { statut: `${pluriel(bulletinsAAttribuer, "bulletin")} à attribuer`, pastille: bulletinsAAttribuer }

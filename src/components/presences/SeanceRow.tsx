@@ -18,6 +18,7 @@ interface Absence {
 
 function libelleAbsence(absence: Absence) {
   if (absence.type === "ARRET_MALADIE") return "🤒 Arrêt maladie";
+  if (absence.type === "CONGE") return "🌿 Congé";
   if (absence.dateRattrapage) {
     return `🔁 Rattrapage le ${absence.dateRattrapage.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
   }
@@ -64,7 +65,7 @@ export function SeanceRow({
         ferie && !fait
           ? "bg-slate-100"
           : absence
-          ? absence.type === "ARRET_MALADIE"
+          ? absence.type !== "RATTRAPAGE"
             ? "bg-status-occupee/10"
             : "bg-status-attente/10"
           : fait

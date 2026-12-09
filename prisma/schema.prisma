@@ -46,6 +46,7 @@ enum StatutPresence {
 enum TypeAbsenceProf {
   RATTRAPAGE
   ARRET_MALADIE
+  CONGE // congé maternité, paternité, parental… (cf. AbsenceSalarie)
 }
 
 enum TypeMission {
@@ -355,19 +356,23 @@ model Seance {
 // Une séance où le prof (pas un élève) était absent — rattrapage à prévoir,
 // ou arrêt maladie à suivre. Exclusif avec Pointage pour la même séance.
 model AbsenceProf {
-  id             String          @id @default(cuid())
-  seanceId       String          @unique
-  seance         Seance          @relation(fields: [seanceId], references: [id], onDelete: Cascade)
-  classeId       String
-  classe         Classe          @relation(fields: [classeId], references: [id], onDelete: Cascade)
-  profId         String
-  prof           User            @relation("AbsenceProf", fields: [profId], references: [id])
-  type           TypeAbsenceProf
-  dateRattrapage DateTime?       @db.Date
-  commentaire    String?
-  creeLe         DateTime        @default(now())
+  id               String          @id @default(cuid())
+  seanceId         String          @unique
+  seance           Seance          @relation(fields: [seanceId], references: [id], onDelete: Cascade)
+  classeId         String
+  classe           Classe          @relation(fields: [classeId], references: [id], onDelete: Cascade)
+  profId           String
+  prof             User            @relation("AbsenceProf", fields: [profId], references: [id])
+  type             TypeAbsenceProf
+  dateRattrapage   DateTime?       @db.Date
+  commentaire      String?
+  creeLe           DateTime        @default(now())
+  // Séance marquée d'office par un arrêt de travail enregistré (retirée avec lui).
+  absenceSalarieId String?
+  absenceSalarie   AbsenceSalarie? @relation(fields: [absenceSalarieId], references: [id], onDelete: Cascade)
 
   @@index([classeId])
+  @@index([absenceSalarieId])
 }
 
 // Une feuille de présence pour une séance donnée (au plus une par séance).
@@ -1903,6 +1908,149 @@ model SalarieSante {
   notes          String?
   creeLe         DateTime            @default(now())
   visites        VisiteMedicale[]
+
+  // Suivi RH (fiche du personnel) et registre unique du personnel.
+  sexe              String? // « F » ou « M »
+  dateNaissance     DateTime?           @db.Date
+  nationalite       String?
+  qualification     String? // « Groupe C, coefficient 280 »
+  typeContrat       TypeContratTravail?
+  tempsPartiel      Boolean?
+  categoriePreavis  CategoriePreavis    @default(PROFESSEUR)
+  finPeriodeEssai   DateTime?           @db.Date
+  finContrat        DateTime?           @db.Date // CDD
+  titreSejourType   String?
+  titreSejourNumero String?
+  titreSejourFin    DateTime?           @db.Date
+  casierVuLe        DateTime?           @db.Date // extrait B3 consulté (jamais conservé)
+  absences          AbsenceSalarie[]
+  depart            DepartSalarie?
+  entretiens        EntretienSalarie[]
+}
+
+enum TypeContratTravail {
+  CDI
+  CDII
+  CDD
+  APPRENTISSAGE
+  AUTRE
+}
+
+// Préavis de démission de la convention ÉCLAT (art. 4.4.1).
+enum CategoriePreavis {
+  EMPLOYE // ouvriers et employés : 1 mois
+  PROFESSEUR // animateurs techniciens et professeurs : 2 mois
+  TAM // techniciens et agents de maîtrise : 2 mois
+  CADRE // 3 mois
+}
+
+enum TypeAbsenceSalarie {
+  MALADIE
+  ACCIDENT_TRAVAIL
+  MALADIE_PRO
+  MATERNITE
+  PATERNITE
+  CONGE_PARENTAL
+  EVENEMENT_FAMILIAL
+  AUTRE
+}
+
+enum StatutAbsenceSalarie {
+  A_VALIDER // déposée par le salarié, à vérifier par la direction
+  VALIDEE
+}
+
+// Arrêt de travail ou absence longue d'un salarié (une prolongation est un nouvel arrêt).
+model AbsenceSalarie {
+  id               String               @id @default(cuid())
+  salarieId        String
+  salarie          SalarieSante         @relation(fields: [salarieId], references: [id], onDelete: Cascade)
+  type             TypeAbsenceSalarie
+  debut            DateTime             @db.Date
+  fin              DateTime             @db.Date // dernier jour d'absence
+  prolongation     Boolean              @default(false)
+  statut           StatutAbsenceSalarie @default(VALIDEE)
+  deposeParSalarie Boolean              @default(false)
+  commentaire      String?
+  pdf              Bytes?
+  nomFichier       String?
+  driveFileId      String?
+  driveUrl         String?
+  cabinetPrevenuLe DateTime?
+  creeLe           DateTime             @default(now())
+  majLe            DateTime             @updatedAt
+  seances          AbsenceProf[]
+
+  @@index([salarieId, debut])
+  @@index([statut])
+}
+
+enum MotifDepart {
+  DEMISSION
+  RUPTURE_CONVENTIONNELLE
+  FIN_CDD
+  RETRAITE
+  LICENCIEMENT
+  FIN_PERIODE_ESSAI
+  AUTRE
+}
+
+// Départ d'un salarié : dates, préavis, lettre, et ce qu'il reste à faire (cf. rh.ts).
+model DepartSalarie {
+  id               String       @id @default(cuid())
+  salarieId        String       @unique
+  salarie          SalarieSante @relation(fields: [salarieId], references: [id], onDelete: Cascade)
+  motif            MotifDepart
+  notifieLe        DateTime     @db.Date // réception de la lettre, signature de la convention…
+  dernierJour      DateTime     @db.Date
+  preavisMois      Int?
+  preavisDispense  Boolean      @default(false)
+  pdf              Bytes?
+  nomFichier       String?
+  driveFileId      String?
+  driveUrl         String?
+  etapesFaites     String[]     @default([])
+  cabinetPrevenuLe DateTime?
+  compteFermeLe    DateTime?
+  notes            String?
+  creeLe           DateTime     @default(now())
+  majLe            DateTime     @updatedAt
+}
+
+enum TypeEntretien {
+  PARCOURS // entretien de parcours professionnel (tous les 4 ans)
+  BILAN // bilan récapitulatif (tous les 8 ans)
+}
+
+model EntretienSalarie {
+  id          String        @id @default(cuid())
+  salarieId   String
+  salarie     SalarieSante  @relation(fields: [salarieId], references: [id], onDelete: Cascade)
+  type        TypeEntretien
+  date        DateTime      @db.Date
+  commentaire String?
+  pdf         Bytes?
+  nomFichier  String?
+  driveFileId String?
+  driveUrl    String?
+  creeLe      DateTime      @default(now())
+
+  @@index([salarieId, date])
+}
+
+// Rappels RH déjà envoyés (cf. rappelsRhServeur.ts) : clé « type:salarié », date rappelée.
+model RappelRH {
+  cle      String   @id
+  date     DateTime @db.Date
+  rappelLe DateTime @db.Date
+}
+
+// Cabinet de paie : destinataire des mails préparés par l'appli (arrêts, départs).
+model ParametresRH {
+  id           String   @id @default("singleton")
+  cabinetNom   String?
+  cabinetEmail String?
+  majLe        DateTime @updatedAt
 }
 
 // Une visite : demandée, convoquée, réalisée ou annulée. L'attestation remise à l'employeur

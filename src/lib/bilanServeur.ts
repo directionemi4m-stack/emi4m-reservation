@@ -6,7 +6,7 @@ import { debutSaison, finSaison } from "@/lib/rentree";
 import { libelleTypeEvenement } from "@/lib/saison";
 import { communeOfficielle, formaterPourcentage, pourcentage, repartition, type SectionBilan } from "@/lib/bilan";
 
-const LIBELLE_ABSENCE_PROF: Record<string, string> = { RATTRAPAGE: "À rattraper", ARRET_MALADIE: "Arrêt maladie" };
+const LIBELLE_ABSENCE_PROF: Record<string, string> = { RATTRAPAGE: "À rattraper", ARRET_MALADIE: "Arrêt maladie", CONGE: "Congé" };
 
 // Les chiffres de la saison (septembre → août), tirés des données de l'appli.
 export async function calculerBilan(saison: number, maintenant = new Date()) {

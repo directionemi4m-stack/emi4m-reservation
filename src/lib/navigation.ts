@@ -42,6 +42,8 @@ export type CleIcone =
   | "salle"
   | "contacts"
   | "lieux"
+  | "personnel"
+  | "arret"
   | "vacances"
   | "trajet"
   | "evenement"
@@ -135,13 +137,14 @@ export const MON_DOSSIER: GroupeNav = {
   label: "Mon dossier",
   icone: "dossier",
   couleur: "cyan",
-  description: "Fiche, contrats, mutuelle, paie",
+  description: "Fiche, contrats, mutuelle, paie, arrêts",
   perso: true, // direction : Contrats profs, Mutuelle, Bulletins de paie
   sousLiens: [
     { href: "/frais/identite", label: "Ma fiche", icone: "fiche", couleur: "cyan" },
     { href: "/contrats", label: "Mes contrats", icone: "contrat", couleur: "indigo" },
     { href: "/mutuelle", label: "Ma mutuelle", icone: "mutuelle", couleur: "rose" },
     { href: "/paie", label: "Mes bulletins de paie", icone: "paie", couleur: "turquoise" },
+    { href: "/absences", label: "Mes arrêts de travail", icone: "arret", couleur: "rouge" },
   ],
 };
 
@@ -208,6 +211,7 @@ export const SECTIONS: SectionNav[] = [
     direction: true,
     liens: [
       { href: "/admin/parametres/profs", label: "Profs", icone: "profs", couleur: "violet" },
+      { href: "/admin/rh", label: "Suivi RH", icone: "personnel", couleur: "orange" },
       { href: "/admin/contrats", label: "Contrats profs", icone: "contrat", couleur: "indigo" },
       { href: "/admin/documents", label: "Signatures", icone: "signature", couleur: "indigo" },
       { href: "/admin/sante", label: "Visites médicales", icone: "sante", couleur: "rose" },

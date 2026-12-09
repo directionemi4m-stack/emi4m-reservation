@@ -101,7 +101,7 @@ export async function enregistrerPointage(
   redirect(`/presences/${classeId}`);
 }
 
-const TYPES_ABSENCE_VALIDES: TypeAbsenceProf[] = ["RATTRAPAGE", "ARRET_MALADIE"];
+const TYPES_ABSENCE_VALIDES: TypeAbsenceProf[] = ["RATTRAPAGE", "ARRET_MALADIE", "CONGE"];
 
 export type EtatAbsence = { succes: boolean; message?: string };
 
