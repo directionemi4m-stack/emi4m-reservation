@@ -207,7 +207,7 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
   const mutuelleIncompletes = statutsMutuelle.filter((s) => !["COMPLET", "ENVOYE", "DISPENSE_COMPLETE"].includes(s)).length;
 
   // Bulletins de paie : mon dernier bulletin ; côté direction, ceux à attribuer et le dernier mois importé.
-  const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie, projets, rh, mesArrets] = await Promise.all([
+  const [monDernierBulletin, bulletinsAAttribuer, dernierMoisPaie, projets, rh, mesArrets, maNaissance] = await Promise.all([
     db.bulletinPaie.findFirst({ where: { salarieId: userId, mois: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }),
     estAdmin ? db.bulletinPaie.count({ where: { OR: [{ nom: null }, { mois: null }] } }) : Promise.resolve(0),
     estAdmin ? db.bulletinPaie.findFirst({ where: { mois: { not: null }, nom: { not: null } }, orderBy: { mois: "desc" }, select: { mois: true } }) : Promise.resolve(null),
@@ -216,6 +216,7 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
     // Suivi du personnel : arrêts déposés à vérifier, dates à tenir ; mes arrêts en cours.
     estAdmin ? resumeRH() : Promise.resolve(null),
     db.absenceSalarie.findMany({ where: { salarie: { userId }, fin: { gte: aujourdHui } }, orderBy: { fin: "desc" }, take: 1, select: { fin: true, statut: true } }),
+    db.salarieSante.findUnique({ where: { userId }, select: { dateNaissance: true } }),
   ]);
 
   return {
@@ -243,9 +244,9 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
         : "Rien ce mois-ci",
     },
     "/activite-accessoire": { statut: minutesActivite ? `${formaterDuree(minutesActivite)} ce mois` : "Rien ce mois-ci" },
-    "/frais/identite": {
-      statut: ficheManquante === 0 ? "Complète" : `${pluriel(ficheManquante, "info")} à compléter`,
-    },
+    "/frais/identite": !maNaissance?.dateNaissance
+      ? { statut: "Date de naissance à indiquer", pastille: 1 }
+      : { statut: ficheManquante === 0 ? "Complète" : `${pluriel(ficheManquante, "info")} à compléter` },
     "/saison": {
       statut: prochainEvenement
         ? `${libelleTypeEvenement(prochainEvenement.type)} · ${jourCourt(prochainEvenement.date)}`
