@@ -236,7 +236,13 @@ export function prochainEntretien(embaucheLe: Date | null, entretiens: { type: T
 export function prochainBilan(embaucheLe: Date | null, entretiens: { type: TypeEntretien; date: Date }[]): Date | null {
   const dernier = entretiens.filter((e) => e.type === "BILAN").reduce<Date | null>((m, e) => (!m || e.date > m ? e.date : m), null);
   if (dernier) return ajouterAns(dernier, ANNEES_BILAN);
-  return embaucheLe ? ajouterAns(embaucheLe, ANNEES_BILAN) : null;
+  if (!embaucheLe) return null;
+  // Sans bilan enregistré : premier palier de 8 ans d'ancienneté après le dernier entretien
+  // connu (un salarié ancien n'est pas « en retard » depuis des années pour autant).
+  const reference = entretiens.reduce<Date | null>((m, e) => (!m || e.date > m ? e.date : m), null);
+  let n = 1;
+  while (reference && ajouterAns(embaucheLe, n * ANNEES_BILAN) <= reference) n++;
+  return ajouterAns(embaucheLe, n * ANNEES_BILAN);
 }
 
 // --- Extrait de casier judiciaire (B3) ---
