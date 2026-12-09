@@ -244,7 +244,7 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
         : "Rien ce mois-ci",
     },
     "/activite-accessoire": { statut: minutesActivite ? `${formaterDuree(minutesActivite)} ce mois` : "Rien ce mois-ci" },
-    "/frais/identite": !maNaissance?.dateNaissance
+    "/frais/identite": maNaissance && !maNaissance.dateNaissance
       ? { statut: "Date de naissance à indiquer", pastille: 1 }
       : { statut: ficheManquante === 0 ? "Complète" : `${pluriel(ficheManquante, "info")} à compléter` },
     "/saison": {

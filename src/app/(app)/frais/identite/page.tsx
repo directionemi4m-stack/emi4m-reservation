@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { FicheIdentiteForm } from "@/components/frais/FicheIdentiteForm";
 import { DocumentUploadForm } from "@/components/frais/DocumentUploadForm";
 import { FormNaissance } from "@/components/frais/FormNaissance";
+import { estCompteDirection } from "@/lib/rhServeur";
 import type { TypeDocument } from "@/generated/prisma/client";
 
 export default async function FicheIdentitePage() {
@@ -15,6 +16,7 @@ export default async function FicheIdentitePage() {
     db.salarieSante.findUnique({ where: { userId: session!.user.id }, select: { dateNaissance: true } }),
   ]);
   const naissance = salarie?.dateNaissance?.toISOString().slice(0, 10) ?? "";
+  const compteDirection = !salarie && estCompteDirection(session!.user.email);
 
   const documentParType = (type: TypeDocument) => documents.find((d) => d.type === type) ?? null;
 
@@ -31,6 +33,7 @@ export default async function FicheIdentitePage() {
         </p>
       </div>
 
+      {!compteDirection && (
       <section className={`flex flex-col gap-2 rounded-lg bg-white p-4 shadow-sm ${naissance ? "" : "border-l-4 border-status-attente"}`}>
         <h2 className="text-sm font-semibold text-brand-slate">Date de naissance</h2>
         <p className="text-xs text-slate-500">
@@ -38,6 +41,7 @@ export default async function FicheIdentitePage() {
         </p>
         <FormNaissance dateNaissance={naissance} />
       </section>
+      )}
 
       <FicheIdentiteForm identite={identite} />
 

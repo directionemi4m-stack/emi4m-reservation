@@ -5,6 +5,7 @@ import { envoyerPush } from "@/lib/push";
 import { synchroniserAbsencesProf } from "@/lib/sheets";
 import { aujourdHuiUTC } from "@/lib/santeTravailServeur";
 import { lireCoordonnees } from "@/lib/coordonneesServeur";
+import { MAIL_DIRECTION } from "@/lib/clesServeur";
 import {
   ajouterJours,
   chaines,
@@ -30,12 +31,16 @@ const jourLong = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", mo
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const dossierSalarie = (s: { prenom: string; nom: string }) => `${s.nom.toUpperCase()} ${s.prenom}`.trim();
 
+// Le compte de la direction n'est pas une personne : le directeur a son propre compte de salarié.
+export const estCompteDirection = (email: string | null | undefined) => !!email && email.toLowerCase() === MAIL_DIRECTION.toLowerCase();
+
 // La fiche du personnel d'un salarié de l'appli, créée au besoin (même fiche que la santé au travail).
+// Jamais pour le compte de la direction, qui ferait doublon avec celui du directeur.
 export async function salariePourUtilisateur(userId: string) {
   const existante = await db.salarieSante.findUnique({ where: { userId }, select: { id: true, prenom: true, nom: true } });
   if (existante) return existante;
-  const u = await db.user.findUnique({ where: { id: userId }, select: { nom: true, prenom: true } });
-  if (!u) return null;
+  const u = await db.user.findUnique({ where: { id: userId }, select: { nom: true, prenom: true, email: true } });
+  if (!u || estCompteDirection(u.email)) return null;
   return db.salarieSante.create({ data: { userId, nom: u.nom, prenom: u.prenom }, select: { id: true, prenom: true, nom: true } });
 }
 

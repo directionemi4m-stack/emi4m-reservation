@@ -37,7 +37,7 @@ export async function deposerArret(_etat: EtatDepot, fd: FormData): Promise<Etat
   if (!pdf) return { succes: false, message: "Joignez votre arrêt de travail (PDF ou photo)." };
   if ("erreur" in pdf) return { succes: false, message: pdf.erreur };
   const salarie = await salariePourUtilisateur(session.user.id);
-  if (!salarie) return { succes: false, message: "Compte introuvable." };
+  if (!salarie) return { succes: false, message: "Ce compte est celui de la direction : déposez votre arrêt depuis votre compte personnel." };
   const a = await db.absenceSalarie.create({
     data: {
       salarieId: salarie.id,

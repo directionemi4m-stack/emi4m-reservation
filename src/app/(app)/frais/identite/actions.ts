@@ -16,7 +16,7 @@ export async function enregistrerNaissance(_etat: EtatNaissance, fd: FormData): 
   const annee = d?.getUTCFullYear() ?? 0;
   if (!d || Number.isNaN(d.getTime()) || annee < 1930 || annee > new Date().getUTCFullYear() - 14) return { succes: false, message: "Date de naissance invalide." };
   const s = await salariePourUtilisateur(session.user.id);
-  if (!s) return { succes: false, message: "Compte introuvable." };
+  if (!s) return { succes: false, message: "Ce compte est celui de la direction : indiquez la date depuis votre compte personnel." };
   await db.salarieSante.update({ where: { id: s.id }, data: { dateNaissance: d, anneeNaissance: annee } });
   revalidatePath("/frais/identite");
   revalidatePath("/admin/rh", "layout");

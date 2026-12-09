@@ -5,6 +5,7 @@ import { joursInclus, LIBELLE_TYPE_ABSENCE, type TypeAbsence } from "@/lib/rh";
 import { FormDepotArret } from "@/components/rh/FormDepotArret";
 import { BoutonConfirme } from "@/components/sante/BoutonConfirme";
 import { retirerArret } from "./actions";
+import { estCompteDirection } from "@/lib/rhServeur";
 
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -16,6 +17,18 @@ export default async function MesArretsPage() {
     orderBy: { debut: "desc" },
     select: { id: true, type: true, debut: true, fin: true, prolongation: true, statut: true, deposeParSalarie: true, nomFichier: true },
   });
+
+  if (absences.length === 0 && estCompteDirection(session!.user.email)) {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col gap-4">
+        <h1 className="text-xl font-semibold text-brand-slate">Mes arrêts de travail</h1>
+        <p className="rounded-lg bg-white p-4 text-sm text-slate-600 shadow-sm">
+          Ce compte est celui de la direction, pas celui d&apos;une personne. Vos propres arrêts se déposent depuis votre compte personnel de salarié ; ceux des
+          salariés se gèrent dans Suivi RH.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
