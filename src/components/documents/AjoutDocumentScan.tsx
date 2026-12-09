@@ -3,6 +3,8 @@
 import { useId, useRef, useState, useTransition } from "react";
 import { IconCamera, IconFile, IconFileTypePdf, IconPhoto, IconX } from "@tabler/icons-react";
 import { useScanner } from "@/components/scan/EditeurScan";
+import { erreurTaille } from "@/lib/envoi";
+import { joindreFichiers } from "@/lib/envoiClient";
 
 type EtatAction = { succes: boolean; message?: string };
 
@@ -65,12 +67,23 @@ export function AjoutDocumentScan({
 
   function envoyer() {
     if (!fichiers) return;
+    const trop = erreurTaille(fichiers.type === "fichier" ? fichiers.fichier.size : fichiers.pages.reduce((s, p) => s + p.size, 0));
+    if (trop) {
+      setMessage({ ok: false, texte: trop });
+      return;
+    }
     const donnees = new FormData();
     for (const [cle, valeur] of Object.entries(champs)) donnees.set(cle, valeur);
     donnees.set("libelle", libelle);
-    if (fichiers.type === "fichier") donnees.append("fichiers", fichiers.fichier);
-    else fichiers.pages.forEach((p, i) => donnees.append("fichiers", p, `page-${i + 1}.jpg`));
+    const liste =
+      fichiers.type === "fichier" ? [{ contenu: fichiers.fichier, nom: fichiers.fichier.name }] : fichiers.pages.map((p, i) => ({ contenu: p, nom: `page-${i + 1}.jpg` }));
     demarrer(async () => {
+      try {
+        await joindreFichiers(donnees, "fichiers", liste);
+      } catch (e) {
+        setMessage({ ok: false, texte: e instanceof Error ? e.message : "L'envoi du fichier a échoué." });
+        return;
+      }
       const r = await action(donnees);
       setMessage({ ok: r.succes, texte: r.message ?? "" });
       if (r.succes) {

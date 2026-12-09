@@ -1076,6 +1076,25 @@ model PieceFacture {
   @@index([factureId])
 }
 
+// --- Envoi en morceaux ---
+// L'hébergement refuse tout envoi de plus de 4,5 Mo : un fichier plus lourd (scan d'un contrat…)
+// arrive en morceaux de 3 Mo, rassemblés au moment d'enregistrer le formulaire. Effacés au
+// bout de 6 heures.
+model EnvoiMorceau {
+  id            String   @id @default(cuid())
+  envoiId       String
+  rang          Int
+  utilisateurId String
+  nom           String
+  type          String
+  taille        Int
+  contenu       Bytes
+  creeLe        DateTime @default(now())
+
+  @@unique([envoiId, rang])
+  @@index([creeLe])
+}
+
 // --- Projets (direction seulement) ---
 
 enum TypeProjet {

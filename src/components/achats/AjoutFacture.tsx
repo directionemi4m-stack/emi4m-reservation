@@ -5,6 +5,8 @@ import { IconCamera, IconFileTypePdf, IconPhoto, IconX } from "@tabler/icons-rea
 import { analyserFacture, archiverFacture } from "@/app/(app)/admin/achats/actions";
 import { normaliserNomFichier } from "@/lib/factures";
 import { useScanner } from "@/components/scan/EditeurScan";
+import { erreurTaille } from "@/lib/envoi";
+import { joindreFichiers } from "@/lib/envoiClient";
 
 const champClass =
   "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30";
@@ -122,8 +124,12 @@ export function AjoutFacture({
     setFichiers({ type: "pdf", fichier: f });
     setApercu(URL.createObjectURL(f));
     const donnees = new FormData();
-    donnees.append("fichiers", f);
     demarrerAnalyse(async () => {
+      try {
+        await joindreFichiers(donnees, "fichiers", [{ contenu: f, nom: f.name }]);
+      } catch {
+        // Lecture impossible : le nom sera simplement à compléter à la main.
+      }
       const p = await analyserFacture(donnees);
       setNom(p.nomFichier.replace(/\.pdf$/i, ""));
       setLu(p.lu);
@@ -151,9 +157,14 @@ export function AjoutFacture({
 
   function archiver() {
     if (!fichiers) return;
+    const trop = erreurTaille(fichiers.type === "pdf" ? fichiers.fichier.size : fichiers.pages.reduce((s, p) => s + p.size, 0));
+    if (trop) {
+      setMessage({ ok: false, texte: trop });
+      return;
+    }
     const donnees = new FormData();
-    if (fichiers.type === "pdf") donnees.append("fichiers", fichiers.fichier);
-    else fichiers.pages.forEach((p, i) => donnees.append("fichiers", p, `page-${i + 1}.jpg`));
+    const liste =
+      fichiers.type === "pdf" ? [{ contenu: fichiers.fichier, nom: fichiers.fichier.name }] : fichiers.pages.map((p, i) => ({ contenu: p, nom: `page-${i + 1}.jpg` }));
     donnees.set("nomFichier", normaliserNomFichier(nom));
     donnees.set("montant", montant);
     donnees.set("objet", objet);
@@ -163,6 +174,12 @@ export function AjoutFacture({
     }
     articleIds.forEach((id) => donnees.append("articleIds", id));
     demarrerEnvoi(async () => {
+      try {
+        await joindreFichiers(donnees, "fichiers", liste);
+      } catch (e) {
+        setMessage({ ok: false, texte: e instanceof Error ? e.message : "L'envoi du fichier a échoué." });
+        return;
+      }
       const r = await archiverFacture(donnees);
       setMessage({ ok: r.succes, texte: r.message ?? "" });
       if (r.succes) reinitialiser();

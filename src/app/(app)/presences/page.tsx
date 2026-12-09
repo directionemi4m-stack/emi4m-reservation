@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SupprimerClasseBouton } from "@/components/presences/SupprimerClasseBouton";
@@ -9,17 +10,19 @@ import { AppelsAFaire } from "@/components/presences/AppelsAFaire";
 
 export default async function PresencesPage() {
   const session = await auth();
+  // Session expirée : le layout renvoie vers la connexion, la page ne doit pas planter avant.
+  if (!session?.user) redirect("/login");
 
-  const estAdmin = session!.user.role === "ADMIN";
+  const estAdmin = session.user.role === "ADMIN";
   const aujourdHui = aujourdHuiUTC();
   const [classes, mesAppels, tousLesAppels] = await Promise.all([
     db.classe.findMany({
-      where: { profId: session!.user.id, actif: true },
+      where: { profId: session.user.id, actif: true },
       include: { eleves: true },
       // L'enum JourSemaine se trie dans son ordre de déclaration (lundi → dimanche).
       orderBy: [{ jourSemaine: "asc" }, { creeLe: "desc" }],
     }),
-    seancesSansAppel(aujourdHui, session!.user.id),
+    seancesSansAppel(aujourdHui, session.user.id),
     estAdmin ? seancesSansAppel(aujourdHui) : Promise.resolve([]),
   ]);
 

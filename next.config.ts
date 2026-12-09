@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
+// Identifiant de cette version de l'appli, gravé dans le code envoyé au navigateur et dans le
+// serveur : une page ouverte avant une mise à jour le compare à /api/version pour se recharger.
+const VERSION_APPLI = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? String(Date.now());
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_VERSION_APPLI: VERSION_APPLI },
   experimental: {
     serverActions: {
       // Un peu au-dessus de la limite de 10 Mo appliquée aux pièces jointes (frais/identite) :

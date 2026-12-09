@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lireCentimes } from "@/lib/devis";
 import { photosEnPdf } from "@/lib/photoEnPdf";
+import { fichiersDuFormulaire } from "@/lib/envoiServeur";
 import { deposerDocumentProjet, estJetonRevoqueOuExpire, lienDossierProjet, mettreALaCorbeilleDrive, renommerFichierDrive } from "@/lib/drive";
 import { nomDossierProjet, STATUTS, STATUTS_SUBVENTION, TYPES, type StatutProjet, type StatutSubvention, type TypeProjet } from "@/lib/projets";
 
@@ -139,7 +140,7 @@ export async function ajouterDocumentProjet(fd: FormData): Promise<EtatAction> {
   if (!projet) return { succes: false, message: "Ce projet n'existe plus." };
   const libelle = nettoyer(champ(fd, "libelle")).slice(0, 80) || "Document";
 
-  const fichiers = fd.getAll("fichiers").filter((f): f is File => f instanceof File && f.size > 0);
+  const fichiers = await fichiersDuFormulaire(fd, "fichiers");
   if (fichiers.length === 0) return { succes: false, message: "Aucun fichier reçu." };
   if (fichiers.reduce((s, f) => s + f.size, 0) > TAILLE_MAX) return { succes: false, message: "Fichiers trop lourds (10 Mo au total)." };
   const octets = await Promise.all(fichiers.map(async (f) => new Uint8Array(await f.arrayBuffer())));

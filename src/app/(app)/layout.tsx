@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth, signOut } from "@/lib/auth";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { BarreMobile, MenuLateral } from "@/components/navigation/Navigation";
+import { VerifVersion } from "@/components/layout/VerifVersion";
 
 async function deconnexion() {
   "use server";
@@ -28,6 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="contents print:hidden">
         <BarreMobile />
       </div>
+      <VerifVersion />
     </div>
   );
 }

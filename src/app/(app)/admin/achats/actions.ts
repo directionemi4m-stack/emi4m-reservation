@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { devinerFacture, lireNomFacture, nomFichierFacture, normaliserNomFichier } from "@/lib/factures";
 import { lireEuros } from "@/lib/inventaire";
 import { photosEnPdf } from "@/lib/photoEnPdf";
+import { fichiersDuFormulaire } from "@/lib/envoiServeur";
 import { deposerFacture, estJetonRevoqueOuExpire, mettreALaCorbeilleDrive, renommerFichierDrive } from "@/lib/drive";
 
 export type EtatAction = { succes: boolean; message?: string };
@@ -27,12 +28,7 @@ const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const jourParis = () => new Date(`${new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })}T00:00:00.000Z`);
 
 async function lireFichiers(formData: FormData) {
-  return Promise.all(
-    formData
-      .getAll("fichiers")
-      .filter((f): f is File => f instanceof File && f.size > 0)
-      .map(async (f) => new Uint8Array(await f.arrayBuffer()))
-  );
+  return Promise.all((await fichiersDuFormulaire(formData, "fichiers")).map(async (f) => new Uint8Array(await f.arrayBuffer())));
 }
 
 async function fournisseursConnus(): Promise<string[]> {
