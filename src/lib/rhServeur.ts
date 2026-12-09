@@ -88,17 +88,33 @@ export async function resumeRH(aujourdHui = aujourdHuiUTC()) {
 
 // --- Planning : séances du prof marquées pendant un arrêt ou un congé ---
 
+const sansAccents = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+
+// Comptes dont les cours sont ceux du salarié : le sien, plus celui de la direction quand le
+// salarié est le directeur (nommé dans les coordonnées de l'école), dont les cours y sont rattachés.
+async function comptesDesCours(salarie: { userId: string | null; prenom: string; nom: string }): Promise<string[]> {
+  const ids = salarie.userId ? [salarie.userId] : [];
+  const { directionNom } = await lireCoordonnees();
+  const qui = sansAccents(`${salarie.prenom} ${salarie.nom}`);
+  if (directionNom && (sansAccents(directionNom) === qui || sansAccents(directionNom) === sansAccents(`${salarie.nom} ${salarie.prenom}`))) {
+    const direction = await db.user.findFirst({ where: { email: { equals: MAIL_DIRECTION, mode: "insensitive" } }, select: { id: true } });
+    if (direction && !ids.includes(direction.id)) ids.push(direction.id);
+  }
+  return ids;
+}
+
 export async function marquerSeances(absenceId: string): Promise<number> {
   const a = await db.absenceSalarie.findUnique({
     where: { id: absenceId },
-    select: { id: true, type: true, debut: true, fin: true, statut: true, salarie: { select: { userId: true } } },
+    select: { id: true, type: true, debut: true, fin: true, statut: true, salarie: { select: { userId: true, prenom: true, nom: true } } },
   });
   await db.absenceProf.deleteMany({ where: { absenceSalarieId: absenceId } });
-  const profId = a?.salarie.userId;
-  if (!a || a.statut !== "VALIDEE" || !profId) return 0;
+  if (!a || a.statut !== "VALIDEE") return 0;
+  const comptes = await comptesDesCours(a.salarie);
+  if (comptes.length === 0) return 0;
   const seances = await db.seance.findMany({
-    where: { date: { gte: a.debut, lte: a.fin }, classe: { profId }, pointage: { is: null } },
-    select: { id: true, classeId: true, absenceProf: { select: { type: true } } },
+    where: { date: { gte: a.debut, lte: a.fin }, classe: { profId: { in: comptes } }, pointage: { is: null } },
+    select: { id: true, classeId: true, classe: { select: { profId: true } }, absenceProf: { select: { type: true } } },
   });
   const type = estArret(a.type as TypeAbsence) ? "ARRET_MALADIE" : "CONGE";
   const commentaire = `${LIBELLE_TYPE_ABSENCE[a.type as TypeAbsence]} du ${jourLong(a.debut)} au ${jourLong(a.fin)}`;
@@ -107,7 +123,7 @@ export async function marquerSeances(absenceId: string): Promise<number> {
     if (s.absenceProf?.type === "RATTRAPAGE") continue; // un rattrapage déjà prévu par le prof reste tel quel
     await db.absenceProf.upsert({
       where: { seanceId: s.id },
-      create: { seanceId: s.id, classeId: s.classeId, profId, type, commentaire, absenceSalarieId: a.id },
+      create: { seanceId: s.id, classeId: s.classeId, profId: s.classe.profId, type, commentaire, absenceSalarieId: a.id },
       update: { type, commentaire, absenceSalarieId: a.id },
     });
     n++;
