@@ -216,3 +216,41 @@ export async function deplacerInscription(formData: FormData) {
   revalidatePath(`/saison/${inscription.evenementId}`);
   await synchroniser(inscription.evenementId, []);
 }
+
+// Affiche, texte pour le public et publication de la page à partager (direction). L'affiche
+// arrive déjà réduite en JPEG par le navigateur (cf. FormPagePublique).
+const AFFICHE_MAX = 4 * 1024 * 1024;
+export async function enregistrerPagePublique(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  await exigerAdmin();
+  const id = String(formData.get("id") ?? "");
+  const evenement = await db.evenementSaison.findUnique({ where: { id }, select: { id: true, type: true } });
+  if (!evenement) return { succes: false, message: "Cet événement n'existe plus." };
+  if (evenement.type === "REUNION") return { succes: false, message: "Une réunion n'a pas de page publique." };
+
+  const fichier = formData.get("affiche");
+  const largeur = Number(formData.get("largeur"));
+  const hauteur = Number(formData.get("hauteur"));
+  if (fichier instanceof File && fichier.size > 0) {
+    if (fichier.type !== "image/jpeg") return { succes: false, message: "L'affiche doit être une image (JPG ou PNG)." };
+    if (fichier.size > AFFICHE_MAX) return { succes: false, message: "Image trop lourde (4 Mo au plus)." };
+    if (!(largeur > 0 && hauteur > 0)) return { succes: false, message: "Image illisible : réessayez." };
+    const contenu = new Uint8Array(await fichier.arrayBuffer());
+    // Un JPEG commence toujours par FF D8 FF.
+    if (contenu[0] !== 0xff || contenu[1] !== 0xd8 || contenu[2] !== 0xff) return { succes: false, message: "Image illisible : réessayez." };
+    await db.afficheEvenement.upsert({
+      where: { evenementId: id },
+      create: { evenementId: id, contenu, largeur: Math.round(largeur), hauteur: Math.round(hauteur) },
+      update: { contenu, largeur: Math.round(largeur), hauteur: Math.round(hauteur) },
+    });
+  } else if (formData.get("retirerAffiche") === "1") {
+    await db.afficheEvenement.deleteMany({ where: { evenementId: id } });
+  }
+
+  const textePublic = String(formData.get("textePublic") ?? "").trim().slice(0, 2000) || null;
+  const pagePublique = formData.get("pagePublique") === "on";
+  await db.evenementSaison.update({ where: { id }, data: { textePublic, pagePublique } });
+
+  revalidatePath(`/saison/${id}`);
+  revalidatePath(`/evenements/${id}`);
+  return { succes: true, message: pagePublique ? "Page publique enregistrée : elle peut être partagée." : "Enregistré. La page n'est pas encore publique." };
+}

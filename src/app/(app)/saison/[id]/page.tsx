@@ -11,6 +11,10 @@ import { deplacerInscription } from "../actions";
 import { nomAffiche, rapprocheurAnnuaire } from "@/lib/annuaireEleves";
 import { acceptePassages } from "@/lib/programmes";
 import { PlansConcert } from "@/components/plans/PlansConcert";
+import { FormPagePublique } from "@/components/saison/FormPagePublique";
+import { PartagerEvenement } from "@/components/saison/PartagerEvenement";
+import { urlBase } from "@/lib/url";
+import { cheminAffiche, cheminPublic, dateEvenement } from "@/lib/pagePublique";
 
 const formatDateLongue = (d: Date) =>
   d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -34,6 +38,7 @@ export default async function ProgrammeEvenementPage({
     include: {
       lieu: true,
       projet: { select: { id: true, titre: true } },
+      affiche: { select: { majLe: true } },
       inscriptions: {
         orderBy: [{ ordre: "asc" }, { creeLe: "asc" }],
         include: { prof: true, morceaux: { orderBy: { ordre: "asc" } } },
@@ -69,6 +74,9 @@ export default async function ProgrammeEvenementPage({
   const total = inscriptions.reduce((s, i) => s + i.minutageSecondes, 0);
   const max = evenement.dureeMaxMinutes !== null ? evenement.dureeMaxMinutes * 60 : null;
   const materiel = inscriptions.filter((i) => i.materiel);
+  const afficheUrl = evenement.affiche ? cheminAffiche(evenement.id, evenement.affiche.majLe) : null;
+  const lienPublic = `${await urlBase()}${cheminPublic(evenement.id)}`;
+  const partageable = evenement.type !== "EXAMEN";
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
@@ -92,6 +100,45 @@ export default async function ProgrammeEvenementPage({
           </p>
         )}
       </div>
+
+      {partageable && (estAdmin || evenement.pagePublique) && (
+        <section className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-brand-slate">Affiche et partage</h2>
+            {(evenement.pagePublique || estAdmin) && (
+              <Link href={cheminPublic(evenement.id)} target="_blank" className="text-xs font-medium text-brand-accent hover:underline">
+                {evenement.pagePublique ? "Voir la page publique" : "Aperçu de la page publique"}
+              </Link>
+            )}
+          </div>
+          {estAdmin && (
+            <FormPagePublique
+              evenementId={evenement.id}
+              textePublic={evenement.textePublic}
+              pagePublique={evenement.pagePublique}
+              afficheUrl={afficheUrl}
+            />
+          )}
+          {evenement.pagePublique ? (
+            <div className="flex flex-col gap-2 border-t border-slate-100 pt-3">
+              {!estAdmin && afficheUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={afficheUrl} alt="Affiche" className="w-40 rounded-md border border-slate-200" />
+              )}
+              <p className="text-xs text-slate-500">Partagez le lien de la page publique : l&apos;affiche apparaît dans l&apos;aperçu.</p>
+              <PartagerEvenement
+                url={lienPublic}
+                titre={evenement.titre}
+                date={dateEvenement(evenement.date, evenement.heureDebutMinutes)}
+                afficheUrl={afficheUrl}
+                nomFichierAffiche={`Affiche EMI4M - ${evenement.titre.replace(/[\\/:*?"<>|]/g, "")}.jpg`}
+              />
+            </div>
+          ) : (
+            estAdmin && <p className="text-xs text-slate-500">Cochez « Publier la page » pour que les profs puissent la partager.</p>
+          )}
+        </section>
+      )}
 
       <div className="rounded-lg bg-white p-4 shadow-sm">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Minutage total</p>

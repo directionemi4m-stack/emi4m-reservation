@@ -816,6 +816,13 @@ model EvenementSaison {
   ongletSheetId     Int?
   creeLe            DateTime            @default(now())
 
+  // Page publique à partager (Facebook, Instagram, WhatsApp…) : affiche, texte pour le public
+  // (la description reste interne) et publication décidée par la direction. La page ne
+  // montre que les œuvres jouées, jamais le nom des élèves.
+  textePublic  String?
+  pagePublique Boolean            @default(false)
+  affiche      AfficheEvenement?
+
   // Déclaration SACEM, faite le lendemain de la représentation : entrée, fréquentation,
   // recettes et dépenses (saisies par la direction), et le PDF envoyé et archivé.
   sacemEntreePayante           Boolean   @default(false)
@@ -847,6 +854,17 @@ model EvenementSaison {
 
   @@index([date])
   @@index([projetId])
+}
+
+// L'affiche d'un événement (JPEG réduit par le navigateur), à part pour ne pas alourdir
+// chaque lecture des événements.
+model AfficheEvenement {
+  evenementId String          @id
+  evenement   EvenementSaison @relation(fields: [evenementId], references: [id], onDelete: Cascade)
+  contenu     Bytes
+  largeur     Int
+  hauteur     Int
+  majLe       DateTime        @updatedAt
 }
 
 // Un élève inscrit par son prof à une heure musicale.
