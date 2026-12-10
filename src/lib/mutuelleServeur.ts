@@ -45,15 +45,18 @@ export async function documentDossier(id: string, version?: "DISPENSE" | "AFFILI
     });
     return { pdf, nomFichier: nomFichierDocument(d, "DISPENSE", signe) };
   }
-  // Signé à la main et redéposé : la signature de l'employeur se pose sur ce document-là.
-  const papier = d.salarieSigneLe || version
+  // Signé à la main et redéposé : la signature de l'employeur se pose sur ce document-là. Un
+  // bulletin rempli à la main après la signature dans l'appli fait foi (le pré-rempli signé
+  // pouvait être incomplet : n° de sécu, naissance, adresse).
+  const papier = version
     ? null
-    : await db.pieceMutuelle.findFirst({ where: { dossierId: id, type: "DOCUMENT_SIGNE" }, orderBy: { deposeLe: "desc" }, select: { contenu: true } });
-  const base = papier?.contenu ?? d.bulletinPdf;
+    : await db.pieceMutuelle.findFirst({ where: { dossierId: id, type: "DOCUMENT_SIGNE" }, orderBy: { deposeLe: "desc" }, select: { contenu: true, deposeLe: true } });
+  const papierFaitFoi = !!papier && (!d.salarieSigneLe || papier.deposeLe > d.salarieSigneLe);
+  const base = papierFaitFoi ? papier.contenu : d.bulletinPdf;
   if (!base) return null;
   const pdf = await signerBulletin({
     original: base,
-    salarie: d.salarieSigneLe && d.salarieSignature ? { image: d.salarieSignature, signeLe: d.salarieSigneLe } : null,
+    salarie: !papierFaitFoi && d.salarieSigneLe && d.salarieSignature ? { image: d.salarieSignature, signeLe: d.salarieSigneLe } : null,
     employeur:
       d.employeurSigneLe && d.employeurSignature
         ? { image: d.employeurSignature, signeLe: d.employeurSigneLe, nom: d.employeurNom ?? "Pour l'employeur" }
@@ -163,7 +166,8 @@ export async function archiveCourtier(): Promise<{ zip: Uint8Array; nomFichier: 
   const etapes = await db.etapeMutuelle.findMany({ orderBy: { ordre: "asc" } });
   recap.push("Pièces employeur :");
   for (const e of etapes) {
-    recap.push(`  [${e.faitLe ? "x" : " "}] ${e.libelle}${e.contenu ? "" : e.faitLe ? " (sans fichier dans l'appli)" : ""}`);
+    // Pièce sans fichier mais faite (ex. cabinet comptable) : la note dit où la trouver.
+    recap.push(`  - ${e.libelle} : ${e.contenu ? "jointe" : e.faitLe ? (e.commentaire ?? "fait") : "à suivre"}`);
     if (e.contenu && e.nomFichier) fichiers.push({ chemin: `01_Contrat_et_adhesion/${e.nomFichier}`, contenu: e.contenu });
   }
 
