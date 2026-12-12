@@ -1298,6 +1298,32 @@ model DocumentEcole {
   deposeLe   DateTime @default(now()) // dernier dépôt du PDF dans l'appli
 }
 
+// --- Bilans de projets et comptes rendus de réunions ---
+
+enum TypeCompteRendu {
+  BILAN_PROJET
+  REUNION
+}
+
+// Déposé par la direction, lu par tous les profs, classé par année scolaire. L'appli sert sa
+// propre copie (le Drive de la direction n'est pas partagé) ; le Drive garde un double dans
+// « Bilans et comptes rendus / <année> / <type> ».
+model CompteRendu {
+  id          String          @id @default(cuid())
+  type        TypeCompteRendu
+  titre       String
+  date        DateTime        @db.Date // date de la réunion ou du bilan
+  annee       Int // année scolaire, par son début : 2026 pour 2026-2027
+  contenu     Bytes
+  extension   String // pdf, docx, odt…
+  nomFichier  String
+  driveFileId String?
+  driveUrl    String?
+  creeLe      DateTime        @default(now())
+
+  @@index([annee])
+}
+
 // --- Documents à lire et signer ---
 
 // Un document que chaque salarié doit lire et signer (consignes de sécurité, procédure

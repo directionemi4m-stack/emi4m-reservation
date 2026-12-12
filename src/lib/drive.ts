@@ -1095,6 +1095,13 @@ export async function lienDossierProjet(projet: { id: string; nomDossier: string
   return `https://drive.google.com/drive/folders/${id}`;
 }
 
+// --- Bilans de projets et comptes rendus de réunions ---
+
+// « Bilans et comptes rendus / 2026-2027 / Comptes rendus de réunions / 2026-12-08 … .pdf ».
+export async function deposerCompteRendu(params: { dossiers: string[]; nomFichier: string; contenu: Uint8Array; mimeType: string }) {
+  return deposerSousRacine("Bilans et comptes rendus", params);
+}
+
 // --- Bulletins de paie ---
 
 const RACINE_PAIE = "Bulletins de paie";

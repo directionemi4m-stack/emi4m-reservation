@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { IconCamera, IconFileTypePdf, IconPhoto } from "@tabler/icons-react";
+import { IconCamera, IconFile, IconFileTypePdf, IconPhoto } from "@tabler/icons-react";
 import { useScanner } from "@/components/scan/EditeurScan";
 import { erreurTaille, LIMITE_DIRECTE, SUFFIXE_ENVOI } from "@/lib/envoi";
 import { deposerEnMorceaux } from "@/lib/envoiClient";
@@ -11,11 +11,13 @@ const bouton = "flex items-center gap-1.5 rounded-md border border-slate-300 bg-
 // Choix d'un document papier : un PDF, ou une ou plusieurs photos (converties en JPEG, y
 // compris les photos d'iPhone), placés dans un champ caché du formulaire. Au-delà de 3 Mo, le
 // fichier part tout de suite en morceaux (cf. lib/envoi.ts) et le formulaire n'emporte que son
-// numéro ; tant que ce n'est pas fini, le formulaire refuse de partir.
-export function ChoixScan({ nom = "fichiers", libelle }: { nom?: string; libelle: string }) {
+// numéro ; tant que ce n'est pas fini, le formulaire refuse de partir. « autres » (liste
+// d'extensions, ex. « .docx,.odt ») permet aussi un fichier Word, Excel… envoyé tel quel.
+export function ChoixScan({ nom = "fichiers", libelle, autres }: { nom?: string; libelle: string; autres?: string }) {
   const champ = useRef<HTMLInputElement>(null);
   const garde = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
+  const autreRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const galerieRef = useRef<HTMLInputElement>(null);
   const tour = useRef(0);
@@ -82,7 +84,7 @@ export function ChoixScan({ nom = "fichiers", libelle }: { nom?: string; libelle
   const resume =
     fichiers.length === 0
       ? null
-      : fichiers[0].type === "application/pdf"
+      : fichiers[0].type !== "image/jpeg"
         ? fichiers[0].name
         : `${fichiers.length} page${fichiers.length > 1 ? "s" : ""} photographiée${fichiers.length > 1 ? "s" : ""}`;
 
@@ -97,6 +99,7 @@ export function ChoixScan({ nom = "fichiers", libelle }: { nom?: string; libelle
       {/* Champ invisible qui bloque l'envoi du formulaire tant que le document n'est pas arrivé. */}
       <input ref={garde} defaultValue="" tabIndex={-1} aria-hidden className="sr-only" />
       <input ref={pdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) remplir([f]); e.target.value = ""; }} />
+      {autres && <input ref={autreRef} type="file" accept={autres} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) remplir([f]); e.target.value = ""; }} />}
       <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { photos(e.target.files); e.target.value = ""; }} />
       <input ref={galerieRef} type="file" accept="image/*" multiple hidden onChange={(e) => { photos(e.target.files); e.target.value = ""; }} />
       <div className="flex flex-wrap gap-2">
@@ -104,11 +107,16 @@ export function ChoixScan({ nom = "fichiers", libelle }: { nom?: string; libelle
           <IconFileTypePdf size={16} aria-hidden /> PDF
         </button>
         <button type="button" onClick={() => photoRef.current?.click()} className={bouton}>
-          <IconCamera size={16} aria-hidden /> {fichiers.length && fichiers[0].type !== "application/pdf" ? "Page suivante" : "Photographier"}
+          <IconCamera size={16} aria-hidden /> {fichiers[0]?.type === "image/jpeg" ? "Page suivante" : "Photographier"}
         </button>
         <button type="button" onClick={() => galerieRef.current?.click()} className={bouton}>
           <IconPhoto size={16} aria-hidden /> Choisir des photos
         </button>
+        {autres && (
+          <button type="button" onClick={() => autreRef.current?.click()} className={bouton}>
+            <IconFile size={16} aria-hidden /> Word, Excel…
+          </button>
+        )}
       </div>
       {resume && (
         <p className="flex items-center gap-1.5 text-xs text-slate-600">

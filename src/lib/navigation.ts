@@ -153,12 +153,13 @@ export const DOCUMENTS: GroupeNav = {
   label: "Documents",
   icone: "documents",
   couleur: "indigo",
-  description: "Règlement, projet, DUERP, sécurité, Drive",
+  description: "Règlement, DUERP, sécurité, bilans, réunions, Drive",
   sousLiens: [
     { href: "/documents-ecole/reglement-interieur", label: "Règlement intérieur", icone: "reglement", couleur: "indigo" },
     { href: "/documents-ecole/projet-etablissement", label: "Projet d'établissement", icone: "projet", couleur: "turquoise" },
     { href: "/documents-ecole/duerp", label: "DUERP", icone: "risques", couleur: "ambre" },
     { href: "/securite", label: "Sécurité", icone: "securite", couleur: "rouge" },
+    { href: "/comptes-rendus", label: "Bilans et réunions", icone: "bilan", couleur: "violet" },
     { href: DRIVE_PROFS, label: "Drive des profs", icone: "drive", couleur: "bleu", externe: true },
   ],
 };
