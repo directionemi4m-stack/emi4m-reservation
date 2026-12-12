@@ -13,7 +13,7 @@ export default async function SignaturePresidencePage({ params }: { params: Prom
   const p = await lienPresidenceValide(jeton);
   const documents = p
     ? await db.contratProf.findMany({
-        where: attendPresidence,
+        where: { ...attendPresidence, profId: { not: null } },
         orderBy: [{ anneeDebut: "desc" }, { prof: { nom: "asc" } }],
         select: { id: true, type: true, titre: true, anneeDebut: true, prof: { select: { prenom: true, nom: true } } },
       })
@@ -42,7 +42,7 @@ export default async function SignaturePresidencePage({ params }: { params: Prom
           </p>
           <SignaturePresidence
             jeton={jeton}
-            documents={documents.map((d) => ({ id: d.id, prof: `${d.prof.prenom} ${d.prof.nom.toUpperCase()}`, titre: titreContrat(d) }))}
+            documents={documents.map((d) => ({ id: d.id, prof: `${d.prof!.prenom} ${d.prof!.nom.toUpperCase()}`, titre: titreContrat(d) }))}
           />
         </>
       )}

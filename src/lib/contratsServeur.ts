@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { lireCoordonnees } from "@/lib/coordonneesServeur";
 import { genererContratSigne, type SignataireContrat } from "@/lib/contratsPdf";
-import { dossierProf, LIBELLE_TYPE_CONTRAT, nomFichierContrat, VALIDITE_LIEN_JOURS } from "@/lib/contrats";
+import { dossierProf, LIBELLE_TYPE_CONTRAT, nomFichierContrat, VALIDITE_LIEN_JOURS, type TypeContrat } from "@/lib/contrats";
 import { libelleAnneeScolaire } from "@/lib/fraisRecap";
 import { deposerContrat } from "@/lib/drive";
 import { envoyerMailContratAuProf, envoyerMailDocument, envoyerMailPresidenceContrats } from "@/lib/mail";
@@ -14,12 +14,19 @@ const nomComplet = (p: { prenom: string; nom: string }) => `${p.prenom} ${p.nom}
 // Contrats transmis à la présidence et pas encore signés par elle.
 export const attendPresidence = { papier: false, envoyeLe: { not: null }, presidenceSigneLe: null } as const;
 
-export function chargerContrat(id: string) {
-  return db.contratProf.findUnique({ where: { id }, include: { prof: { select: { id: true, prenom: true, nom: true, email: true } } } });
+// Un salarié sans compte (id et mail vides) n'a que des documents papier : rien ne lui est envoyé.
+export async function chargerContrat(id: string) {
+  const c = await db.contratProf.findUnique({
+    where: { id },
+    include: { prof: { select: { id: true, prenom: true, nom: true, email: true } }, salarie: { select: { prenom: true, nom: true } } },
+  });
+  if (!c) return null;
+  const { salarie, prof, ...reste } = c;
+  return { ...reste, prof: prof ?? { id: "", prenom: salarie?.prenom ?? "", nom: salarie?.nom ?? "", email: "" } };
 }
 type ContratComplet = NonNullable<Awaited<ReturnType<typeof chargerContrat>>>;
 
-export const titreContrat = (c: { type: "CONTRAT" | "AVENANT"; titre: string; anneeDebut: number }) =>
+export const titreContrat = (c: { type: TypeContrat; titre: string; anneeDebut: number }) =>
   `${LIBELLE_TYPE_CONTRAT[c.type]} ${libelleAnneeScolaire(c.anneeDebut)} — ${c.titre}`;
 
 // Le PDF dans son état du moment : l'original, avec les paraphes et la page des signatures
@@ -106,7 +113,7 @@ export async function prevenirProfs(ids: string[], urlBase: string): Promise<num
   let envoyes = 0;
   for (const id of ids) {
     const c = await chargerContrat(id);
-    if (!c || !c.presidenceSigneLe || c.profSigneLe) continue;
+    if (!c || !c.prof.id || !c.presidenceSigneLe || c.profSigneLe) continue;
     try {
       const { pdf, nomFichier } = await pdfContrat(c);
       await envoyerMailContratAuProf({ prof: c.prof, titre: titreContrat(c), url: `${urlBase}/contrats`, pdf, nomFichier });

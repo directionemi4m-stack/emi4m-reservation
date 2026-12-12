@@ -8,22 +8,31 @@ const champClass =
   "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30";
 
 // Dépôt du PDF d'un contrat ou d'un avenant pour un prof.
-export function AjoutContrat({ profs, anneeDebut, presidencePrete }: { profs: { id: string; nom: string }[]; anneeDebut: number; presidencePrete: boolean }) {
+export function AjoutContrat({ profs, sansCompte, anneeDebut, presidencePrete }: { profs: { id: string; nom: string }[]; sansCompte: { id: string; nom: string }[]; anneeDebut: number; presidencePrete: boolean }) {
+  const [coche, setPapier] = useState(false);
+  // Un courrier, ou un salarié sans compte : rien à faire signer dans l'appli, on archive.
+  const [courrier, setCourrier] = useState(false);
+  const [ancien, setAncien] = useState(false);
+  const archiveSeule = courrier || ancien;
+  const papier = coche || archiveSeule;
   // La clé remonte le formulaire après chaque ajout réussi : champs et fichier vidés.
   const [cle, setCle] = useState(0);
   const [etat, action, enCours] = useActionState(async (p: EtatAction, fd: FormData) => {
     const r = await ajouterContrat(p, fd);
-    if (r.succes) setCle((k) => k + 1);
+    if (r.succes) {
+      setCle((k) => k + 1);
+      setCourrier(false);
+      setAncien(false);
+    }
     return r;
   }, { succes: true } as EtatAction);
-  const [papier, setPapier] = useState(false);
 
   return (
     <form key={cle} action={action} className="grid gap-3 rounded-lg bg-white p-4 shadow-sm sm:grid-cols-2">
       <h2 className="text-sm font-semibold text-brand-slate sm:col-span-2">Ajouter un contrat ou un avenant</h2>
       <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
         Prof
-        <select name="profId" required defaultValue="" className={champClass}>
+        <select name="profId" required defaultValue="" onChange={(e) => setAncien(e.target.value.startsWith("salarie:"))} className={champClass}>
           <option value="" disabled>
             Choisir…
           </option>
@@ -32,6 +41,15 @@ export function AjoutContrat({ profs, anneeDebut, presidencePrete }: { profs: { 
               {p.nom}
             </option>
           ))}
+          {sansCompte.length > 0 && (
+            <optgroup label="Sans compte dans l'appli">
+              {sansCompte.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nom}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </label>
       <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
@@ -46,10 +64,13 @@ export function AjoutContrat({ profs, anneeDebut, presidencePrete }: { profs: { 
       </label>
       <fieldset className="flex flex-wrap gap-4 text-sm text-slate-700">
         <label className="flex items-center gap-1.5">
-          <input type="radio" name="type" value="CONTRAT" defaultChecked className="accent-brand-accent" /> Contrat
+          <input type="radio" name="type" value="CONTRAT" defaultChecked onChange={() => setCourrier(false)} className="accent-brand-accent" /> Contrat
         </label>
         <label className="flex items-center gap-1.5">
-          <input type="radio" name="type" value="AVENANT" className="accent-brand-accent" /> Avenant
+          <input type="radio" name="type" value="AVENANT" onChange={() => setCourrier(false)} className="accent-brand-accent" /> Avenant
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="radio" name="type" value="COURRIER" onChange={() => setCourrier(true)} className="accent-brand-accent" /> Courrier
         </label>
       </fieldset>
       <label className="flex flex-col gap-1 text-xs font-medium text-slate-600 sm:col-span-2">
@@ -60,7 +81,7 @@ export function AjoutContrat({ profs, anneeDebut, presidencePrete }: { profs: { 
         <ChoixScan libelle="Le document (PDF de préférence)" />
       </div>
       <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
-        <input type="checkbox" name="papier" checked={papier} onChange={(e) => setPapier(e.target.checked)} className="h-4 w-4 accent-brand-accent" />
+        <input type="checkbox" name="papier" checked={papier} disabled={archiveSeule} onChange={(e) => setPapier(e.target.checked)} className="h-4 w-4 accent-brand-accent" />
         Déjà signé sur papier : l&apos;archiver seulement
       </label>
       {!papier && (

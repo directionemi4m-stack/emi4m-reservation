@@ -27,22 +27,28 @@ function rafraichir() {
 // est simplement archivé. Sinon il part (si demandé) à la présidence pour signature.
 export async function ajouterContrat(_etat: EtatAction, fd: FormData): Promise<EtatAction> {
   await exigerDirection();
-  const prof = await db.user.findUnique({ where: { id: champ(fd, "profId", 40) }, select: { id: true } });
+  // « salarie:<id> » : salarié sans compte dans l'appli, dont on archive seulement les documents papier.
+  const choix = champ(fd, "profId", 50);
+  const sansCompte = choix.startsWith("salarie:");
+  const prof = sansCompte
+    ? await db.salarieSante.findFirst({ where: { id: choix.slice(8), userId: null }, select: { id: true } })
+    : await db.user.findUnique({ where: { id: choix }, select: { id: true } });
   if (!prof) return { succes: false, message: "Choisissez le prof." };
   const anneeDebut = Number(champ(fd, "anneeDebut", 4));
   if (!Number.isInteger(anneeDebut) || anneeDebut < 2000 || anneeDebut > 2100) return { succes: false, message: "Année scolaire invalide." };
-  const type = champ(fd, "type", 10) === "AVENANT" ? "AVENANT" : "CONTRAT";
+  const typeChoisi = champ(fd, "type", 10);
+  const type = typeChoisi === "AVENANT" || typeChoisi === "COURRIER" ? typeChoisi : "CONTRAT";
   const titre = champ(fd, "titre", 120);
   if (!titre) return { succes: false, message: "Donnez un titre (ex. « CDI temps partiel », « Avenant n°1 — heures »)." };
   const pdf = await scanEnPdf(fd, "fichiers");
   if (!pdf) return { succes: false, message: "Ajoutez le PDF du document." };
   if ("erreur" in pdf) return { succes: false, message: pdf.erreur };
-  const papier = fd.get("papier") === "on";
+  const papier = fd.get("papier") === "on" || sansCompte || type === "COURRIER";
   const envoyer = !papier && fd.get("envoyer") === "on";
 
   const c = await db.contratProf.create({
     data: {
-      profId: prof.id,
+      ...(sansCompte ? { salarieId: prof.id } : { profId: prof.id }),
       anneeDebut,
       type,
       titre,

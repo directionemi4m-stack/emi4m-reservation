@@ -1665,6 +1665,7 @@ model LigneAttestationAchat {
 enum TypeContratProf {
   CONTRAT
   AVENANT
+  COURRIER // lettre du salarié (archivée, jamais à signer)
 }
 
 // Contrat ou avenant d'un prof pour une année scolaire. Le PDF déposé par la direction est
@@ -1673,8 +1674,10 @@ enum TypeContratProf {
 // « papier » : document déjà signé à la main, simplement archivé.
 model ContratProf {
   id                  String          @id @default(cuid())
-  profId              String
-  prof                User            @relation("ContratsProf", fields: [profId], references: [id], onDelete: Cascade)
+  profId              String? // vide pour un salarié sans compte (document papier seulement)
+  prof                User?           @relation("ContratsProf", fields: [profId], references: [id], onDelete: Cascade)
+  salarieId           String?
+  salarie             SalarieSante?   @relation(fields: [salarieId], references: [id], onDelete: Cascade)
   anneeDebut          Int // 2026 pour 2026-2027
   type                TypeContratProf
   titre               String
@@ -1699,6 +1702,7 @@ model ContratProf {
 
   @@index([profId, anneeDebut])
   @@index([anneeDebut])
+  @@index([salarieId])
 }
 
 // Lien de signature envoyé par mail à la présidence (sans compte dans l'appli). Le jeton est
@@ -1970,6 +1974,7 @@ model SalarieSante {
   absences          AbsenceSalarie[]
   depart            DepartSalarie?
   entretiens        EntretienSalarie[]
+  contrats          ContratProf[] // seulement sans compte (sinon rattachés au compte)
 }
 
 enum TypeContratTravail {

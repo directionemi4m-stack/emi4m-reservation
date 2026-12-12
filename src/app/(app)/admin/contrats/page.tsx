@@ -25,12 +25,13 @@ export default async function ContratsPage({ searchParams }: { searchParams: Pro
   const courante = anneeCourante();
   const demandee = Number((await searchParams).annee);
   const annee = Number.isInteger(demandee) && demandee > 2000 ? demandee : courante;
-  const [p, profs, contrats, enAttente, brouillons, annees] = await Promise.all([
+  const [p, profs, sansCompte, bruts, enAttente, brouillons, annees] = await Promise.all([
     presidence(),
     db.user.findMany({ where: salariesDuRegistre, orderBy: [{ nom: "asc" }, { prenom: "asc" }], select: { id: true, prenom: true, nom: true } }),
+    db.salarieSante.findMany({ where: { userId: null }, orderBy: [{ nom: "asc" }, { prenom: "asc" }], select: { id: true, prenom: true, nom: true } }),
     db.contratProf.findMany({
       where: { anneeDebut: annee },
-      orderBy: [{ prof: { nom: "asc" } }, { creeLe: "asc" }],
+      orderBy: { creeLe: "asc" },
       select: {
         id: true,
         type: true,
@@ -43,6 +44,7 @@ export default async function ContratsPage({ searchParams }: { searchParams: Pro
         profSigneLe: true,
         driveUrl: true,
         prof: { select: { id: true, prenom: true, nom: true } },
+        salarie: { select: { id: true, prenom: true, nom: true } },
       },
     }),
     db.contratProf.count({ where: attendPresidence }),
@@ -50,6 +52,12 @@ export default async function ContratsPage({ searchParams }: { searchParams: Pro
     db.contratProf.findMany({ distinct: ["anneeDebut"], select: { anneeDebut: true }, orderBy: { anneeDebut: "desc" } }),
   ]);
   const presidencePrete = !!(p.nom && p.email);
+  const contrats = bruts
+    .flatMap((c) => {
+      const personne = c.prof ?? c.salarie;
+      return personne ? [{ ...c, prof: personne }] : [];
+    })
+    .sort((a, b) => a.prof.nom.localeCompare(b.prof.nom, "fr") || a.prof.prenom.localeCompare(b.prof.prenom, "fr"));
   const parProf = new Map<string, typeof contrats>();
   for (const c of contrats) parProf.set(c.prof.id, [...(parProf.get(c.prof.id) ?? []), c]);
   const listeAnnees = [...new Set([courante, courante + 1, ...annees.map((a) => a.anneeDebut)])].sort((a, b) => b - a);
@@ -93,7 +101,10 @@ export default async function ContratsPage({ searchParams }: { searchParams: Pro
         )}
       </section>
 
-      <AjoutContrat profs={profs.map((x) => ({ id: x.id, nom: `${x.nom.toUpperCase()} ${x.prenom}` }))} anneeDebut={annee} presidencePrete={presidencePrete} />
+      <AjoutContrat
+        profs={profs.map((x) => ({ id: x.id, nom: `${x.nom.toUpperCase()} ${x.prenom}` }))}
+        sansCompte={sansCompte.map((x) => ({ id: `salarie:${x.id}`, nom: `${x.nom.toUpperCase()} ${x.prenom}` }))}
+        anneeDebut={annee} presidencePrete={presidencePrete} />
 
       <div className="flex flex-wrap items-center gap-2">
         {listeAnnees.map((a) => (
