@@ -712,13 +712,13 @@ export async function envoyerMailConvocationVisite(params: {
 export async function envoyerMailRelanceMutuelle(params: {
   prof: { prenom: string; email: string };
   reste: string[];
-  dateLimite: string;
+  delai: string; // « avant le … » ou « dès que possible »
   url: string;
 }) {
-  const { prof, reste, dateLimite, url } = params;
+  const { prof, reste, delai, url } = params;
   const transport = creerTransporteur();
   const intro = `Votre dossier de mutuelle d'entreprise (APICIL, au 1er janvier 2027) n'est pas encore complet. Il manque :`;
-  const consigne = `Tout se fait depuis la page « Ma mutuelle » de l'appli, sur votre téléphone : vous pouvez signer avec le doigt, ou déposer le document papier que vous avez rempli et signé à la main (PDF ou photos), puis photographier vos justificatifs. Merci de compléter votre dossier avant le ${dateLimite}.`;
+  const consigne = `Tout se fait depuis la page « Ma mutuelle » de l'appli, sur votre téléphone : vous pouvez signer avec le doigt, ou déposer le document papier que vous avez rempli et signé à la main (PDF ou photos), puis photographier vos justificatifs. Merci de compléter votre dossier ${delai}.`;
   await transport.sendMail({
     to: prof.email,
     from: process.env.EMAIL_FROM,
@@ -739,6 +739,47 @@ Direction EMI4M`,
       intro: `Bonjour ${h(prof.prenom)},<br><br>${h(intro)}<ul>${reste.map((r) => `<li>${h(r)}</li>`).join("")}</ul>${h(consigne)}`,
       url,
       libelleBouton: "Compléter mon dossier",
+      mention: "",
+    }),
+  });
+}
+
+// Mutuelle APICIL : le volet 2 (ayants droit, options) est à compléter et signer dans l'appli.
+export async function envoyerMailVolet2(params: { prof: { prenom: string; email: string }; url: string }) {
+  const { prof, url } = params;
+  const transport = creerTransporteur();
+  const intro =
+    "Le formulaire APICIL pour couvrir vos enfants ou votre conjoint (volet 2) est prêt dans l'appli, page « Ma mutuelle ». Il se complète et se signe en ligne, sans rien imprimer.";
+  const aPrevoir = [
+    "les nom, date et lieu de naissance et n° de sécurité sociale des personnes à couvrir",
+    "votre RIB, pour l'IBAN et le BIC : APICIL prélève cette cotisation directement sur votre compte",
+    "une photo de votre pièce d'identité, recto et verso",
+    "l'attestation de droits ameli de chaque personne à couvrir",
+    "pour un enfant de 16 ans ou plus, son certificat de scolarité ou de formation",
+  ];
+  const fin = "Merci de le faire dès que possible, pour que la couverture commence au 1er janvier 2027. Vous pouvez enregistrer et revenir plus tard.";
+  await transport.sendMail({
+    to: prof.email,
+    from: process.env.EMAIL_FROM,
+    replyTo: EMAIL_DIRECTION,
+    subject: "Mutuelle APICIL : volet 2 à compléter et à signer en ligne",
+    text: `Bonjour ${prof.prenom},
+
+${intro}
+
+À prévoir :
+${aPrevoir.map((r) => `- ${r}`).join("\n")}
+
+${fin}
+
+${url}
+
+Direction EMI4M`,
+    html: htmlLienMotDePasse({
+      titre: "Votre volet 2 de mutuelle",
+      intro: `Bonjour ${h(prof.prenom)},<br><br>${h(intro)}<br><br>À prévoir :<ul>${aPrevoir.map((r) => `<li>${h(r)}</li>`).join("")}</ul>${h(fin)}`,
+      url,
+      libelleBouton: "Compléter et signer",
       mention: "",
     }),
   });

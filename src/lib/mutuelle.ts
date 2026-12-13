@@ -4,10 +4,13 @@
 
 export type Choix = "A_DECIDER" | "AFFILIATION" | "DISPENSE";
 export type Motif = "COLLECTIF_AUTRE" | "AGENT_PUBLIC" | "C2S" | "CONTRAT_INDIVIDUEL" | "TEMPS_PARTIEL" | "CDD_COURT";
-export type TypePiece = "DOCUMENT_SIGNE" | "RIB" | "ATTESTATION_AMELI" | "JUSTIFICATIF_DISPENSE" | "VOLET_2" | "AUTRE";
+export type TypePiece = "DOCUMENT_SIGNE" | "RIB" | "ATTESTATION_AMELI" | "JUSTIFICATIF_DISPENSE" | "VOLET_2" | "PIECE_IDENTITE" | "ATTESTATION_AYANT_DROIT" | "CERTIFICAT_SCOLARITE" | "AUTRE";
 
 export const DATE_EFFET = "1er janvier 2027";
 export const DATE_LIMITE_RETOUR = "vendredi 11 décembre 2026";
+// Passé la date limite, on demande les pièces « dès que possible ».
+const FIN_DATE_LIMITE = new Date("2026-12-11T23:00:00Z");
+export const delaiRetour = (maintenant: Date) => (maintenant <= FIN_DATE_LIMITE ? `avant le ${DATE_LIMITE_RETOUR}` : "dès que possible");
 export const ASSUREUR = "APICIL Prévoyance";
 export const NOM_DOSSIER_DRIVE = "Mutuelle APICIL 2027";
 // Version du texte de la demande de dispense, reprise sur chaque dispense signée : la v2
@@ -66,6 +69,9 @@ export const LIBELLE_PIECE: Record<TypePiece, string> = {
   ATTESTATION_AMELI: "Attestation de droits ameli",
   JUSTIFICATIF_DISPENSE: "Justificatif de la dispense",
   VOLET_2: "Volet 2 (ayants droit, options)",
+  PIECE_IDENTITE: "Pièce d'identité du salarié (recto et verso)",
+  ATTESTATION_AYANT_DROIT: "Attestation de droits ameli des personnes à couvrir",
+  CERTIFICAT_SCOLARITE: "Certificat de scolarité (enfants de 16 ans et plus)",
   AUTRE: "Autre document",
 };
 export const estTypePiece = (v: unknown): v is TypePiece => typeof v === "string" && v in LIBELLE_PIECE;
@@ -88,6 +94,7 @@ export interface EtatDossier {
   employeurSigneLe: Date | null;
   envoyeApicilLe: Date | null;
   pieces: TypePiece[];
+  volet2?: { signeLe: Date | null; certificatScolarite: boolean } | null; // demandé par la direction
 }
 
 // Signé dans l'appli, ou imprimé, signé à la main et redéposé.
@@ -109,6 +116,7 @@ export function etatDossier(d: {
   employeurSigneLe: Date | null;
   envoyeApicilLe: Date | null;
   pieces: { type: TypePiece }[];
+  volet2?: { signeLe: Date | null; certificatScolarite: boolean } | null;
 }): EtatDossier {
   return {
     categorie: d.categorie,
@@ -119,6 +127,7 @@ export function etatDossier(d: {
     employeurSigneLe: d.employeurSigneLe,
     envoyeApicilLe: d.envoyeApicilLe,
     pieces: d.pieces.map((p) => p.type),
+    volet2: d.volet2 ?? null,
   };
 }
 
@@ -138,6 +147,14 @@ export function attendus(d: EtatDossier): Attendu[] {
     { cle: "bulletin", libelle: "Bulletin d'affiliation signé", fait: signeSalarie(d) },
     a("RIB"),
     a("ATTESTATION_AMELI"),
+    ...(d.volet2
+      ? [
+          { cle: "volet2", libelle: "Volet 2 (ayants droit, options) complété et signé", fait: !!d.volet2.signeLe || d.pieces.includes("VOLET_2") },
+          a("PIECE_IDENTITE"),
+          a("ATTESTATION_AYANT_DROIT"),
+          ...(d.volet2.certificatScolarite ? [a("CERTIFICAT_SCOLARITE")] : []),
+        ]
+      : []),
     { cle: "employeur", libelle: "Signature de l'employeur sur le bulletin", fait: !!d.employeurSigneLe },
   ];
 }
@@ -203,7 +220,7 @@ export function nomFichierPiece(p: { nom: string; prenom: string }, type: TypePi
   const quoi =
     type === "AUTRE" && libelle?.trim()
       ? libelle.trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_").slice(0, 40)
-      : { DOCUMENT_SIGNE: "Signe_a_la_main", RIB: "RIB", ATTESTATION_AMELI: "Attestation_ameli", JUSTIFICATIF_DISPENSE: "Justificatif_dispense", VOLET_2: "Volet_2", AUTRE: "Document" }[type];
+      : { DOCUMENT_SIGNE: "Signe_a_la_main", RIB: "RIB", ATTESTATION_AMELI: "Attestation_ameli", JUSTIFICATIF_DISPENSE: "Justificatif_dispense", VOLET_2: "Volet_2", PIECE_IDENTITE: "Piece_identite", ATTESTATION_AYANT_DROIT: "Attestation_ameli_ayant_droit", CERTIFICAT_SCOLARITE: "Certificat_scolarite", AUTRE: "Document" }[type];
   return `${quoi}_${nomDossierSalarie(p)}.${extension}`;
 }
 

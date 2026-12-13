@@ -9,6 +9,7 @@ import { estChoix, estMotif, estTypePiece } from "@/lib/mutuelle";
 import { archiverDocument, enregistrerPiece, relancerSalarie } from "@/lib/mutuelleServeur";
 import { scanEnPdf } from "@/lib/scanEnPdf";
 import { urlBase } from "@/lib/url";
+import { demanderVolet2, rouvrirVolet2 } from "@/lib/volet2Serveur";
 
 export type EtatAction = { succes: boolean; message?: string };
 
@@ -122,6 +123,13 @@ export async function supprimerPiece(fd: FormData) {
   if (!(await direction())) return;
   const p = await db.pieceMutuelle.findUnique({ where: { id: String(fd.get("id") ?? "") }, select: { id: true, driveFileId: true } });
   if (!p) return;
+  // Le volet 2 signé dans l'appli : retirer le PDF, c'est annuler la signature.
+  const volet2 = await db.volet2Mutuelle.findFirst({ where: { pieceId: p.id }, select: { dossierId: true } });
+  if (volet2) {
+    await rouvrirVolet2(volet2.dossierId);
+    rafraichir();
+    return;
+  }
   await db.pieceMutuelle.delete({ where: { id: p.id } });
   if (p.driveFileId) await mettreALaCorbeilleDrive(p.driveFileId).catch(() => {});
   rafraichir();
@@ -151,6 +159,30 @@ export async function remplacerBulletin(_e: EtatAction, fd: FormData): Promise<E
   });
   rafraichir();
   return { succes: true, message: "Bulletin enregistré." };
+}
+
+// --- Volet 2 (ayants droit, options) ---
+
+// Ouvre le volet 2 dans le dossier du salarié et le prévient par mail et notification.
+export async function demanderVolet2Salarie(_e: EtatAction, fd: FormData): Promise<EtatAction> {
+  if (!(await direction())) return { succes: false, message: "Réservé à la direction." };
+  const erreur = await demanderVolet2(String(fd.get("id") ?? ""), await urlBase());
+  rafraichir();
+  return erreur ? { succes: false, message: erreur } : { succes: true, message: "Demandé : le salarié est prévenu par mail." };
+}
+
+// Annule la signature du volet 2 pour correction : le salarié garde sa saisie et resigne.
+export async function rouvrirVolet2Salarie(fd: FormData) {
+  if (!(await direction())) return;
+  await rouvrirVolet2(String(fd.get("id") ?? ""));
+  rafraichir();
+}
+
+// Le salarié ne veut finalement pas d'extension (rien n'est signé) : la demande disparaît.
+export async function retirerVolet2(fd: FormData) {
+  if (!(await direction())) return;
+  await db.volet2Mutuelle.deleteMany({ where: { dossierId: String(fd.get("id") ?? ""), signeLe: null } });
+  rafraichir();
 }
 
 // --- Pièces employeur ---

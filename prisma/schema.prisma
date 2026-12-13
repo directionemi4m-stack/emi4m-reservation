@@ -2195,6 +2195,9 @@ enum TypePieceMutuelle {
   ATTESTATION_AMELI
   JUSTIFICATIF_DISPENSE
   VOLET_2 // extension ayants droit, options facultatives
+  PIECE_IDENTITE // demandée avec le volet 2
+  ATTESTATION_AYANT_DROIT // attestation de droits de chaque personne à couvrir
+  CERTIFICAT_SCOLARITE // enfants de 16 ans et plus
   AUTRE
 }
 
@@ -2228,10 +2231,27 @@ model DossierMutuelle {
   departRetraiteLe   DateTime?              @db.Date // retraités : délai de 6 mois pour la loi Évin
   informeLe          DateTime?              @db.Date
   pieces             PieceMutuelle[]
+  volet2             Volet2Mutuelle?
   creeLe             DateTime               @default(now())
   majLe              DateTime               @updatedAt
 
   @@index([categorie, ordre])
+}
+
+// Le volet 2 (régime facultatif : ayants droit, options) demandé à un salarié : il le complète
+// et le signe dans l'appli. Numéros de sécurité sociale et IBAN : les données saisies sont
+// chiffrées (voir codesAlarme.ts). Une fois signé, le PDF est rangé avec les pièces (pieceId).
+model Volet2Mutuelle {
+  id                  String          @id @default(cuid())
+  dossierId           String          @unique
+  dossier             DossierMutuelle @relation(fields: [dossierId], references: [id], onDelete: Cascade)
+  donnees             String? // JSON chiffré (type Volet2 de src/lib/volet2.ts)
+  certificatScolarite Boolean         @default(false) // un enfant de 16 ans ou plus à couvrir
+  signature           Bytes?
+  signeLe             DateTime?
+  pieceId             String?
+  demandeLe           DateTime        @default(now())
+  majLe               DateTime        @updatedAt
 }
 
 // Une pièce déposée (RIB, attestation…), gardée dans l'appli et copiée dans le Drive.

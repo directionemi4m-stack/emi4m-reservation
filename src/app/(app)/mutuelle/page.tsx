@@ -4,11 +4,13 @@ import { db } from "@/lib/db";
 import { ChoixMutuelle } from "@/components/mutuelle/ChoixMutuelle";
 import { SignatureMutuelle } from "@/components/mutuelle/SignatureMutuelle";
 import { DepotPiece } from "@/components/mutuelle/DepotPiece";
+import { Volet2Form } from "@/components/mutuelle/Volet2Form";
 import { BadgeStatut } from "@/components/mutuelle/BadgeStatut";
 import { DepotPapier } from "@/components/mutuelle/DepotPapier";
 import { deposerPieceMutuelle, retirerPieceMutuelle } from "./actions";
 import { etatDossier } from "@/lib/mutuelleServeur";
-import { attendus, DATE_LIMITE_RETOUR, LIBELLE_PIECE, libelleMotif, signeSalarie, statut, type TypePiece } from "@/lib/mutuelle";
+import { lireDonnees } from "@/lib/volet2Serveur";
+import { attendus, delaiRetour, LIBELLE_PIECE, libelleMotif, signeSalarie, statut, type TypePiece } from "@/lib/mutuelle";
 
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
 
@@ -27,6 +29,7 @@ export default async function MaMutuellePage() {
       employeurSigneLe: true,
       envoyeApicilLe: true,
       pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, deposeParId: true }, orderBy: { deposeLe: "asc" } },
+      volet2: { select: { donnees: true, signeLe: true, certificatScolarite: true, pieceId: true, majLe: true } },
     },
   });
 
@@ -54,7 +57,12 @@ export default async function MaMutuellePage() {
   const lienPdf = `/api/mutuelle/document/${d.id}`;
   const signe = signeSalarie(etat);
   const papier = !d.salarieSigneLe && signe;
-  const types: TypePiece[] = dispense ? ["JUSTIFICATIF_DISPENSE", "AUTRE"] : ["RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"];
+  const volet2 = dispense ? null : d.volet2;
+  const types: TypePiece[] = dispense
+    ? ["JUSTIFICATIF_DISPENSE", "AUTRE"]
+    : volet2
+      ? ["PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE", "RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"]
+      : ["RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"];
   const bloque = !!session!.user.impersonation;
   const peutSigner = d.choix !== "A_DECIDER" && (dispense ? !!d.motifDispense : !!d.bulletinNomFichier);
 
@@ -81,7 +89,7 @@ export default async function MaMutuellePage() {
           ))}
         </ul>
         {s !== "COMPLET" && s !== "ENVOYE" && s !== "DISPENSE_COMPLETE" && (
-          <p className="text-xs text-slate-500">À compléter avant le {DATE_LIMITE_RETOUR}, pour que le dossier parte chez APICIL en décembre.</p>
+          <p className="text-xs text-slate-500">À compléter {delaiRetour(new Date())}, pour que le dossier parte chez APICIL en décembre.</p>
         )}
         {s === "ENVOYE" && <p className="text-xs text-slate-500">Votre dossier est parti chez APICIL le {jour(d.envoyeApicilLe!)}. Votre carte de tiers payant vous sera envoyée.</p>}
       </section>
@@ -140,13 +148,38 @@ export default async function MaMutuellePage() {
         </section>
       )}
 
+      {volet2 && !volet2.signeLe && !d.pieces.some((p) => p.type === "VOLET_2") && (
+        <section id="volet2" className="flex scroll-mt-4 flex-col gap-4 rounded-lg border-2 border-brand-accent/40 bg-white p-4 shadow-sm">
+          <div>
+            <h2 className="text-base font-semibold text-brand-slate">Volet 2 : couvrir mes enfants ou mon conjoint</h2>
+            <p className="text-sm text-slate-600">
+              Complétez, enregistrez, relisez, puis signez ici. Les informations déjà remplies viennent de votre bulletin d&apos;affiliation : vérifiez-les.
+            </p>
+          </div>
+          <Volet2Form initial={lireDonnees(volet2.donnees)} version={volet2.majLe.toISOString()} lienPdf={`/api/mutuelle/volet2/${d.id}`} bloque={bloque} />
+        </section>
+      )}
+      {volet2?.signeLe && (
+        <section id="volet2" className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-4 shadow-sm">
+          <div>
+            <p className="text-sm font-semibold text-brand-slate">Volet 2 : ayants droit et options</p>
+            <p className="text-xs text-slate-500">Signé le {jour(volet2.signeLe)}. Pour corriger, prévenez la direction.</p>
+          </div>
+          <a href={`/api/mutuelle/volet2/${d.id}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+            <IconFileTypePdf size={14} aria-hidden /> Mon volet 2 signé
+          </a>
+        </section>
+      )}
+
       {d.choix !== "A_DECIDER" && (
         <section className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-sm">
           <h2 className="text-sm font-semibold text-brand-slate">{signe ? "Mes documents" : "3. Mes documents"}</h2>
           <p className="text-xs text-slate-500">
             {dispense
               ? "Joignez l'attestation de votre mutuelle ou de l'autre employeur (nature de la couverture, date de fin s'il y en a une)."
-              : "Joignez votre RIB et votre attestation de droits ameli (ameli.fr, rubrique Mes attestations). Pour couvrir votre conjoint ou vos enfants, ou prendre une option, demandez le volet 2 à la direction."}{" "}
+              : volet2
+                ? "Avec le volet 2, joignez votre pièce d'identité, l'attestation de droits ameli de chaque personne à couvrir et, pour un enfant de 16 ans ou plus, son certificat de scolarité ou de formation. Si votre conjoint porte un autre nom que vous, ajoutez un justificatif (livret de famille, PACS ou attestation de vie commune)."
+                : "Joignez votre RIB et votre attestation de droits ameli (ameli.fr, rubrique Mes attestations). Pour couvrir votre conjoint ou vos enfants, ou prendre une option, demandez le volet 2 à la direction."}{" "}
             Vous pouvez photographier le document : la page est repérée et redressée automatiquement.
           </p>
           {d.pieces.length > 0 && (
@@ -161,7 +194,7 @@ export default async function MaMutuellePage() {
                     <a href={`/api/mutuelle/pieces/${p.id}`} target="_blank" rel="noopener" className="text-xs text-brand-accent underline">
                       Voir
                     </a>
-                    {p.deposeParId === session!.user.id && (
+                    {p.deposeParId === session!.user.id && p.id !== volet2?.pieceId && (
                       <form action={retirerPieceMutuelle}>
                         <input type="hidden" name="id" value={p.id} />
                         <button type="submit" className="text-xs text-slate-500 underline hover:text-status-occupee">

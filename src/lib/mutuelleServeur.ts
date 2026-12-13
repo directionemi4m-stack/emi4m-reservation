@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { deposerFichierMutuelle } from "@/lib/drive";
 import { envoyerMailRelanceMutuelle } from "@/lib/mail";
 import {
-  DATE_LIMITE_RETOUR,
+  delaiRetour,
   ETAPES_EMPLOYEUR,
   LIBELLE_PIECE,
   nomDossierSalarie,
@@ -21,6 +21,7 @@ export function chargerDossier(id: string) {
     include: {
       user: { select: { id: true, prenom: true, email: true, actif: true } },
       pieces: { select: { id: true, type: true, libelle: true, nomFichier: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
+      volet2: { select: { signeLe: true, certificatScolarite: true } },
     },
   });
 }
@@ -138,7 +139,7 @@ export async function relancerSalarie(id: string, urlBase: string): Promise<stri
   const reste = resteAFaireSalarie(etatDossier(d));
   if (reste.length === 0) return `${d.prenom} n'a plus rien à fournir.`;
   try {
-    await envoyerMailRelanceMutuelle({ prof: { prenom: d.user.prenom, email: d.user.email }, reste, dateLimite: DATE_LIMITE_RETOUR, url: `${urlBase}/mutuelle` });
+    await envoyerMailRelanceMutuelle({ prof: { prenom: d.user.prenom, email: d.user.email }, reste, delai: delaiRetour(new Date()), url: `${urlBase}/mutuelle` });
   } catch (erreur) {
     console.error("Relance mutuelle non envoyée :", erreur);
     return "Le mail n'a pas pu partir. Réessayez.";
@@ -175,7 +176,7 @@ export async function archiveCourtier(): Promise<{ zip: Uint8Array; nomFichier: 
   const dossiers = await db.dossierMutuelle.findMany({
     where: { categorie: "SALARIE", choix: { not: "DISPENSE" } },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
-    select: { id: true, nom: true, prenom: true, salarieSigneLe: true, employeurSigneLe: true, pieces: { where: { type: { not: "JUSTIFICATIF_DISPENSE" } } } },
+    select: { id: true, nom: true, prenom: true, salarieSigneLe: true, employeurSigneLe: true, pieces: { where: { type: { not: "JUSTIFICATIF_DISPENSE" } } }, volet2: { select: { signeLe: true, certificatScolarite: true } } },
   });
   for (const d of dossiers) {
     const dossier = `02_Salaries/${nomDossierSalarie(d)}`;
@@ -186,6 +187,11 @@ export async function archiveCourtier(): Promise<{ zip: Uint8Array; nomFichier: 
     } else manque.push("bulletin non signé par le salarié");
     if (!d.employeurSigneLe) manque.push("signature employeur");
     for (const type of ["RIB", "ATTESTATION_AMELI"] as const) if (!d.pieces.some((p) => p.type === type)) manque.push(LIBELLE_PIECE[type]);
+    if (d.volet2) {
+      if (!d.pieces.some((p) => p.type === "VOLET_2")) manque.push("volet 2 (ayants droit) non signé");
+      const avecVolet2: TypePiece[] = ["PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", ...(d.volet2.certificatScolarite ? (["CERTIFICAT_SCOLARITE"] as const) : [])];
+      for (const type of avecVolet2) if (!d.pieces.some((p) => p.type === type)) manque.push(LIBELLE_PIECE[type]);
+    }
     for (const p of d.pieces.filter((x) => x.type !== "DOCUMENT_SIGNE")) fichiers.push({ chemin: `${dossier}/${p.nomFichier}`, contenu: p.contenu });
     recap.push(`  ${d.nom.toUpperCase()} ${d.prenom} : ${manque.length ? `incomplet (${manque.join(", ")})` : "complet"}`);
   }

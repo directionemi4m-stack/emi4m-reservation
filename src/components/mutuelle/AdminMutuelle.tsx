@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSoumission, type EtatSoumission } from "@/lib/useSoumission";
 import { ChoixScan } from "@/components/achats/ChoixScan";
 import { PadSignature } from "@/components/bulletins/PadSignature";
-import { modifierDossier, relancer, signerCoteEmployeur, ajouterDossier } from "@/app/(app)/admin/mutuelle/actions";
+import { ajouterDossier, demanderVolet2Salarie, modifierDossier, relancer, signerCoteEmployeur } from "@/app/(app)/admin/mutuelle/actions";
 import { LIBELLE_CHOIX, MOTIFS_DISPENSE, type Choix, type Motif } from "@/lib/mutuelle";
 
 const champ = "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800";
@@ -112,6 +112,20 @@ export function BoutonRelance({ id, desactive }: { id: string; desactive?: boole
       <input type="hidden" name="id" value={id} />
       <button type="submit" aria-busy={enCours} disabled={enCours || desactive} className="rounded-md border border-brand-accent/50 px-2.5 py-1 text-xs font-medium text-brand-accent hover:bg-brand-accent/5 disabled:opacity-50">
         {enCours ? "Envoi…" : "Relancer par mail"}
+      </button>
+      <Message etat={etat} />
+    </form>
+  );
+}
+
+// Demande au salarié de compléter et signer le volet 2 (conjoint, enfants, options).
+export function BoutonVolet2({ id, desactive }: { id: string; desactive?: boolean }) {
+  const [etat, soumettre, enCours] = useSoumission(demanderVolet2Salarie, { succes: true });
+  return (
+    <form onSubmit={soumettre} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={id} />
+      <button type="submit" aria-busy={enCours} disabled={enCours || desactive} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+        {enCours ? "Envoi…" : "Demander le volet 2 (conjoint, enfants, options)"}
       </button>
       <Message etat={etat} />
     </form>

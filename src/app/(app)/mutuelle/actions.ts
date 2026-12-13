@@ -10,6 +10,8 @@ import { estMotif, estTypePiece, VERSION_BULLETIN, VERSION_DISPENSE } from "@/li
 import { archiverDocument, enregistrerPiece } from "@/lib/mutuelleServeur";
 import { envoyerPush } from "@/lib/push";
 import { scanEnPdf } from "@/lib/scanEnPdf";
+import { manquesVolet2, normaliserVolet2 } from "@/lib/volet2";
+import { colonnesDonnees, lireDonnees, rangerVolet2 } from "@/lib/volet2Serveur";
 
 export type EtatAction = { succes: boolean; message?: string };
 
@@ -83,6 +85,56 @@ export async function signerMutuelle(_e: EtatAction, fd: FormData): Promise<Etat
   return { succes: true, message: `Merci, c'est signé.${range ? "" : " (La copie sera rangée dans le Drive un peu plus tard.)"}` };
 }
 
+// Volet 2 (ayants droit, options) : la saisie s'enregistre même incomplète, tant que rien
+// n'est signé.
+export async function enregistrerVolet2(_e: EtatAction, fd: FormData): Promise<EtatAction> {
+  const r = await monDossier();
+  if ("erreur" in r) return { succes: false, message: r.erreur };
+  let brut: unknown;
+  try {
+    brut = JSON.parse(String(fd.get("donnees") ?? ""));
+  } catch {
+    return { succes: false, message: "Saisie illisible : rechargez la page." };
+  }
+  const { count } = await db.volet2Mutuelle.updateMany({ where: { dossierId: r.dossier.id, signeLe: null }, data: colonnesDonnees(normaliserVolet2(brut)) });
+  if (count === 0) return { succes: false, message: "Le volet 2 est déjà signé, ou n'est plus demandé : rechargez la page." };
+  rafraichir();
+  return { succes: true, message: "Enregistré." };
+}
+
+// Signature du volet 2 : bulletin (page 5) et, en cas de prélèvement, mandat SEPA (page 7).
+export async function signerVolet2(_e: EtatAction, fd: FormData): Promise<EtatAction> {
+  const r = await monDossier();
+  if ("erreur" in r) return { succes: false, message: r.erreur };
+  const { session, dossier } = r;
+  if (session.user.impersonation) return { succes: false, message: "Signature impossible en mode « connecté en tant que » : seul le salarié peut signer." };
+  if (session.user.email === MAIL_DIRECTION) return { succes: false, message: "Le compte partagé de la direction ne signe pas." };
+  const v = await db.volet2Mutuelle.findUnique({ where: { dossierId: dossier.id } });
+  if (!v) return { succes: false, message: "Pas de volet 2 à signer." };
+  if (v.signeLe) return { succes: true, message: "Vous avez déjà signé." };
+  // On signe ce qu'on a relu : une saisie modifiée entre-temps (autre appareil) est refusée.
+  if (fd.get("version") !== v.majLe.toISOString()) return { succes: false, message: "Votre saisie a changé entre-temps : rechargez la page et relisez le formulaire." };
+  const donnees = lireDonnees(v.donnees);
+  if (manquesVolet2(donnees).length > 0) return { succes: false, message: "Le formulaire n'est pas complet." };
+  if (fd.get("lu") !== "on") return { succes: false, message: "Cochez « Lu et approuvé »." };
+  if (donnees.paiement === "PRELEVEMENT" && fd.get("mandat") !== "on") return { succes: false, message: "Cochez l'autorisation de prélèvement." };
+  const signature = lireSignature(String(fd.get("signature") ?? ""));
+  if (!signature) return { succes: false, message: "Signez dans le cadre, avec le doigt ou la souris." };
+  const { count } = await db.volet2Mutuelle.updateMany({
+    where: { id: v.id, signeLe: null, majLe: v.majLe },
+    data: { signature: Uint8Array.from(signature), signeLe: new Date() },
+  });
+  if (count === 0) return { succes: false, message: "Votre saisie a changé entre-temps : rechargez la page." };
+  await rangerVolet2(dossier.id, session.user.id);
+  const direction = await db.user.findMany({ where: { role: "ADMIN", actif: true }, select: { id: true } });
+  await envoyerPush(
+    direction.map((u) => u.id),
+    { titre: "Mutuelle", corps: `${dossier.prenom} ${dossier.nom} a signé son volet 2 (ayants droit, options).`, url: "/admin/mutuelle" }
+  );
+  rafraichir();
+  return { succes: true, message: "Merci, c'est signé." };
+}
+
 // Dépôt d'une pièce (RIB, attestation ameli, justificatif…) : un PDF, ou des photos passées
 // au scanner, réunies en un PDF.
 export async function deposerPieceMutuelle(_e: EtatAction, fd: FormData): Promise<EtatAction> {
@@ -106,6 +158,8 @@ export async function retirerPieceMutuelle(fd: FormData) {
   if ("erreur" in r) return;
   const p = await db.pieceMutuelle.findUnique({ where: { id: String(fd.get("id") ?? "") }, select: { id: true, dossierId: true, deposeParId: true, driveFileId: true } });
   if (!p || p.dossierId !== r.dossier.id || p.deposeParId !== r.session.user.id) return;
+  // Le volet 2 signé dans l'appli ne se retire pas comme une photo : la direction le rouvre.
+  if (await db.volet2Mutuelle.findFirst({ where: { pieceId: p.id }, select: { id: true } })) return;
   await db.pieceMutuelle.delete({ where: { id: p.id } });
   if (p.driveFileId) await mettreALaCorbeilleDrive(p.driveFileId).catch(() => {});
   rafraichir();

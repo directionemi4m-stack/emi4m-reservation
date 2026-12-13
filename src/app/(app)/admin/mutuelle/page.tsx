@@ -6,12 +6,12 @@ import { etapesEmployeur, etatDossier } from "@/lib/mutuelleServeur";
 import { attendus, DATE_LIMITE_RETOUR, LIBELLE_CHOIX, LIBELLE_PIECE, libelleMotif, signeSalarie, statut, type TypePiece } from "@/lib/mutuelle";
 import { BadgeStatut } from "@/components/mutuelle/BadgeStatut";
 import { DepotPiece } from "@/components/mutuelle/DepotPiece";
-import { AjoutDossier, BoutonRelance, EnvoiFichier, FormDossier, FormRetraite, SignatureEmployeur } from "@/components/mutuelle/AdminMutuelle";
-import { annulerSignatures, basculerEtape, deposerFichierEtape, deposerPieceDirection, noterEtape, remplacerBulletin, supprimerPiece } from "./actions";
+import { AjoutDossier, BoutonRelance, BoutonVolet2, EnvoiFichier, FormDossier, FormRetraite, SignatureEmployeur } from "@/components/mutuelle/AdminMutuelle";
+import { annulerSignatures, basculerEtape, deposerFichierEtape, deposerPieceDirection, noterEtape, remplacerBulletin, retirerVolet2, rouvrirVolet2Salarie, supprimerPiece } from "./actions";
 
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
-const TYPES_DIRECTION: TypePiece[] = ["DOCUMENT_SIGNE", "RIB", "ATTESTATION_AMELI", "JUSTIFICATIF_DISPENSE", "VOLET_2", "AUTRE"];
+const TYPES_DIRECTION: TypePiece[] = ["DOCUMENT_SIGNE", "RIB", "ATTESTATION_AMELI", "JUSTIFICATIF_DISPENSE", "VOLET_2", "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE", "AUTRE"];
 
 export default async function AdminMutuellePage() {
   const [dossiers, etapes, coordonnees, sansDossier, lienDrive] = await Promise.all([
@@ -35,6 +35,7 @@ export default async function AdminMutuellePage() {
         informeLe: true,
         documentUrl: true,
         user: { select: { actif: true } },
+        volet2: { select: { signeLe: true, certificatScolarite: true, demandeLe: true } },
         pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
       },
     }),
@@ -176,6 +177,23 @@ export default async function AdminMutuellePage() {
                         ))}
                       </ul>
                     )}
+                    {d.choix !== "DISPENSE" &&
+                      (d.volet2 ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                          <a href={`/api/mutuelle/volet2/${d.id}`} target="_blank" rel="noopener" className="font-medium text-brand-accent underline">
+                            Volet 2
+                          </a>
+                          <span>{d.volet2.signeLe ? `signé le ${jour(d.volet2.signeLe)}` : `demandé le ${jour(d.volet2.demandeLe)}, pas encore signé`}</span>
+                          <form action={d.volet2.signeLe ? rouvrirVolet2Salarie : retirerVolet2}>
+                            <input type="hidden" name="id" value={d.id} />
+                            <button type="submit" className="text-slate-400 underline hover:text-status-occupee">
+                              {d.volet2.signeLe ? "rouvrir pour correction (annule la signature)" : "retirer la demande"}
+                            </button>
+                          </form>
+                        </div>
+                      ) : (
+                        <BoutonVolet2 id={d.id} desactive={!d.user?.actif} />
+                      ))}
                     <BoutonRelance id={d.id} desactive={!d.user?.actif} />
                   </div>
                   <FormDossier
