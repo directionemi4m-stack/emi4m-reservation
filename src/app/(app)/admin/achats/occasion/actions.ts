@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lireLignesAchat, prochainNumeroAchat } from "@/lib/attestationAchat";
 import { enregistrerSignature, envoyerCopieVendeur, nomFichierAttestation, pdfAttestation } from "@/lib/attestationAchatServeur";
+import { majTableauInventaireApres } from "@/lib/inventaireServeur";
 import { lireSignature } from "@/lib/bulletinsCham";
 import { scanEnPdf } from "@/lib/scanEnPdf";
 import { deposerDocumentDevis, estJetonRevoqueOuExpire } from "@/lib/drive";
@@ -28,6 +29,7 @@ const DESTINATIONS = ["ECOLE", "LOCATION"];
 function revalider() {
   revalidatePath("/admin/achats", "layout");
   revalidatePath("/admin/inventaire");
+  majTableauInventaireApres();
 }
 
 // Création ou modification (tant que l'attestation n'est pas signée).

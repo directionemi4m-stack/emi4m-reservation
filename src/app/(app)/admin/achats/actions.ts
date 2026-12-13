@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { devinerFacture, lireNomFacture, nomFichierFacture, normaliserNomFichier } from "@/lib/factures";
 import { lireEuros } from "@/lib/inventaire";
+import { majTableauInventaireApres } from "@/lib/inventaireServeur";
 import { photosEnPdf } from "@/lib/photoEnPdf";
 import { fichiersDuFormulaire } from "@/lib/envoiServeur";
 import { deposerFacture, estJetonRevoqueOuExpire, mettreALaCorbeilleDrive, renommerFichierDrive } from "@/lib/drive";
@@ -133,6 +134,7 @@ async function nomLibre(nom: string, saufId?: string): Promise<string> {
 function revalider() {
   revalidatePath("/admin/achats");
   revalidatePath("/admin/inventaire");
+  majTableauInventaireApres();
 }
 
 // Seconde étape, après validation : construit le PDF (photos assemblées si besoin) et

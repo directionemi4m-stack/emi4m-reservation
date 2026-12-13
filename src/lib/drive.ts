@@ -991,6 +991,138 @@ export async function ecrireTableauMateriel(lignes: LigneTableauMateriel[], resu
   return fichier;
 }
 
+// --- Fichier d'inventaire du matériel ---
+
+export interface LigneTableauInventaire {
+  numeroImmo: number | null;
+  designation: string;
+  marqueModele: string;
+  numeroSerie: string;
+  categorie: string;
+  dateAcquisition: Date | null;
+  valeurCentimes: number | null;
+  lieu: string;
+  etat: string;
+  sorti: boolean;
+  verifieLe: Date | null;
+  factures: { texte: string; url: string }[];
+  photos: number;
+  dossierUrl: string | null;
+  remarques: string;
+}
+
+const NOM_TABLEAU_INVENTAIRE = "Inventaire du matériel EMI4M";
+
+// Le fichier d'inventaire, dans « Inventaire matériel » à côté des photos, entièrement réécrit à
+// chaque changement. Textes écrits comme du texte : un n° de série « 00123 » garde ses zéros.
+export async function ecrireTableauInventaire(lignes: LigneTableauInventaire[], resume: string): Promise<{ id: string; url: string } | null> {
+  const client = await creerClientDrive();
+  if (!client) return null;
+  const { drive, auth } = client;
+  const sheets = google.sheets({ version: "v4", auth });
+
+  const memo = await db.tableauInventaire.findUnique({ where: { id: "singleton" } });
+  let fichier = memo?.fichierId ? { id: memo.fichierId, url: memo.url ?? "" } : null;
+  if (fichier) {
+    try {
+      const { data } = await drive.files.get({ fileId: fichier.id, fields: "trashed" });
+      if (data.trashed) fichier = null;
+    } catch (erreur) {
+      // Supprimé à la main : on le recrée. Une simple panne ne doit pas créer un doublon.
+      const e = erreur as { status?: number; code?: number | string };
+      if (e.status !== 404 && Number(e.code) !== 404) throw erreur;
+      fichier = null;
+    }
+  }
+  if (!fichier) {
+    const racine = await dossierRacineParNom(drive, NOM_DOSSIER_INVENTAIRE);
+    const { data } = await drive.files.create({
+      requestBody: { name: NOM_TABLEAU_INVENTAIRE, mimeType: "application/vnd.google-apps.spreadsheet", parents: [racine] },
+      fields: "id, webViewLink",
+    });
+    fichier = { id: data.id!, url: data.webViewLink ?? "" };
+    await db.tableauInventaire.upsert({ where: { id: "singleton" }, create: { fichierId: fichier.id, url: fichier.url }, update: { fichierId: fichier.id, url: fichier.url } });
+  }
+
+  const { data: classeur } = await sheets.spreadsheets.get({ spreadsheetId: fichier.id, fields: "sheets(properties(sheetId))" });
+  const sheetId = classeur.sheets?.[0]?.properties?.sheetId ?? 0;
+
+  const entete = ["N° immo.", "Désignation", "Marque / modèle", "N° de série", "Catégorie", "Acheté le", "Valeur d'achat", "Lieu", "État", "Vu le", "Factures", "Photos", "Remarques"];
+  const largeurs = [70, 230, 180, 180, 140, 90, 100, 180, 120, 90, 260, 70, 260];
+  const bleuLien = { red: 0.07, green: 0.33, blue: 0.8 };
+
+  const rows = [
+    { values: [{ userEnteredValue: { stringValue: NOM_TABLEAU_INVENTAIRE }, userEnteredFormat: { textFormat: { bold: true, fontSize: 14 } } }] },
+    { values: [{ userEnteredValue: { stringValue: resume } }] },
+    {
+      values: entete.map((t) => ({
+        userEnteredValue: { stringValue: t },
+        userEnteredFormat: { backgroundColor: { red: 0.17, green: 0.24, blue: 0.31 }, textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } }, wrapStrategy: "WRAP" },
+      })),
+    },
+    ...lignes.map((l) => {
+      const style = { verticalAlignment: "TOP", wrapStrategy: "WRAP", ...(l.sorti ? { textFormat: { foregroundColor: { red: 0.6, green: 0.6, blue: 0.6 } } } : {}) };
+      const vide = { userEnteredFormat: style };
+      const texte = (v: string) => (v ? { userEnteredValue: { stringValue: v }, userEnteredFormat: style } : vide);
+      const nombre = (v: number | null, numberFormat?: { type: string; pattern: string }) =>
+        v === null ? vide : { userEnteredValue: { numberValue: v }, userEnteredFormat: { ...style, ...(numberFormat ? { numberFormat } : {}) } };
+      const date = (d: Date | null) => nombre(d ? Math.floor(d.getTime() / 86400000) + 25569 : null, { type: "DATE", pattern: "dd/mm/yyyy" });
+      const factures = l.factures.map((f) => f.texte).join("\n");
+      const runs = l.factures.flatMap((f, i) => {
+        const debut = l.factures.slice(0, i).reduce((s, x) => s + x.texte.length + 1, 0);
+        const fin = debut + f.texte.length;
+        return [
+          { startIndex: debut, format: { link: { uri: f.url }, foregroundColor: bleuLien, underline: true } },
+          ...(fin < factures.length ? [{ startIndex: fin, format: {} }] : []),
+        ];
+      });
+      const photos = l.photos ? String(l.photos) : "";
+      return {
+        values: [
+          nombre(l.numeroImmo),
+          texte(l.designation),
+          texte(l.marqueModele),
+          texte(l.numeroSerie),
+          texte(l.categorie),
+          date(l.dateAcquisition),
+          nombre(l.valeurCentimes === null ? null : l.valeurCentimes / 100, { type: "CURRENCY", pattern: '#,##0.00 "€"' }),
+          texte(l.lieu),
+          texte(l.etat),
+          date(l.verifieLe),
+          { ...texte(factures), ...(runs.length ? { textFormatRuns: runs } : {}) },
+          photos && l.dossierUrl
+            ? { ...texte(photos), textFormatRuns: [{ startIndex: 0, format: { link: { uri: l.dossierUrl }, foregroundColor: bleuLien, underline: true } }] }
+            : texte(photos),
+          texte(l.remarques),
+        ],
+      };
+    }),
+  ];
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: fichier.id,
+    requestBody: {
+      requests: [
+        {
+          updateSheetProperties: {
+            properties: { sheetId, title: "Inventaire", gridProperties: { frozenRowCount: 3, rowCount: Math.max(1000, lignes.length + 20) } },
+            fields: "title,gridProperties.frozenRowCount,gridProperties.rowCount",
+          },
+        },
+        { clearBasicFilter: { sheetId } },
+        { updateCells: { range: { sheetId }, fields: "*" } },
+        { updateCells: { range: { sheetId, startRowIndex: 0, startColumnIndex: 0 }, rows, fields: "*" } },
+        ...largeurs.map((pixelSize, i) => ({
+          updateDimensionProperties: { range: { sheetId, dimension: "COLUMNS", startIndex: i, endIndex: i + 1 }, properties: { pixelSize }, fields: "pixelSize" },
+        })),
+        ...(lignes.length ? [{ autoResizeDimensions: { dimensions: { sheetId, dimension: "ROWS", startIndex: 3, endIndex: 3 + lignes.length } } }] : []),
+        { setBasicFilter: { filter: { range: { sheetId, startRowIndex: 2, endRowIndex: 3 + lignes.length, startColumnIndex: 0, endColumnIndex: entete.length } } } },
+      ],
+    },
+  });
+  return fichier;
+}
+
 // --- Mutuelle APICIL 2027 ---
 
 // « Mutuelle APICIL 2027 / 02_Salaries / BETHOUX_Stéphanie / RIB_BETHOUX_Stéphanie.pdf », dans

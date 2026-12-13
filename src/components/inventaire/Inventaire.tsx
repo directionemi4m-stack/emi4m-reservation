@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { IconCamera, IconPhoto, IconPhotoOff } from "@tabler/icons-react";
 import { useSoumission } from "@/lib/useSoumission";
 import {
+  actualiserTableauInventaire,
   ajouterPhotos,
   enregistrerArticle,
+  enregistrerNumeroSerie,
   marquerVerifie,
   retirerPhoto,
   supprimerArticle,
@@ -107,7 +109,7 @@ export function FormArticle({
         )}
         {libelle(
           "N° de série",
-          <input name="numeroSerie" defaultValue={article?.numeroSerie ?? ""} placeholder="S'il y en a un" className={champClass} />
+          <input name="numeroSerie" defaultValue={article?.numeroSerie ?? ""} placeholder="S'il y en a un" maxLength={200} className={champClass} />
         )}
         {libelle(
           "Catégorie",
@@ -176,6 +178,68 @@ export function FormArticle({
         )}
       </div>
     </form>
+  );
+}
+
+// N° de série saisi directement dans la liste, sans ouvrir toute la fiche.
+function SaisieSerie({ article, onFini }: { article: ArticleVue; onFini: () => void }) {
+  const [etat, soumettre, enCours] = useSoumission(enregistrerNumeroSerie, etatInitial);
+  useEffect(() => {
+    if (etat.succes && etat.message) onFini();
+  }, [etat, onFini]);
+  return (
+    <form onSubmit={soumettre} className="flex flex-col gap-1 rounded-md bg-slate-50 p-3">
+      <input type="hidden" name="id" value={article.id} />
+      <label className="flex flex-col gap-1 text-xs text-slate-500">
+        N° de série (plusieurs appareils : séparez par une virgule)
+        <input
+          name="numeroSerie"
+          autoFocus
+          autoComplete="off"
+          autoCapitalize="characters"
+          maxLength={200}
+          defaultValue={article.numeroSerie ?? ""}
+          className={champClass}
+        />
+      </label>
+      {!etat.succes && <Message etat={etat} />}
+      <div className="mt-1 flex gap-2">
+        <button type="submit" aria-busy={enCours} disabled={enCours} className={boutonPrincipal}>
+          {enCours ? "Enregistrement…" : "Enregistrer"}
+        </button>
+        <button type="button" onClick={onFini} className={boutonSecondaire}>
+          Annuler
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// Le fichier d'inventaire du Drive, réécrit par l'appli à chaque changement.
+export function FichierInventaire({ url, majLe, echec }: { url: string | null; majLe: string | null; echec: boolean }) {
+  const [enCours, demarrer] = useTransition();
+  const [message, setMessage] = useState<EtatAction | null>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-white p-3 text-sm shadow-sm">
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer" className="font-medium text-brand-accent hover:underline">
+          Fichier d&apos;inventaire dans le Drive
+        </a>
+      ) : (
+        <span className="font-medium text-slate-700">Fichier d&apos;inventaire dans le Drive</span>
+      )}
+      <span className={`text-xs ${echec ? "text-status-occupee" : "text-slate-500"}`}>
+        {echec
+          ? "La dernière mise à jour a échoué."
+          : majLe
+            ? `Suit chaque changement · à jour au ${new Date(majLe).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}`
+            : "Créé au premier changement."}
+      </span>
+      <button type="button" disabled={enCours} onClick={() => demarrer(async () => setMessage(await actualiserTableauInventaire()))} className={boutonSecondaire}>
+        {enCours ? "Mise à jour…" : "Mettre à jour"}
+      </button>
+      {message && !enCours && <Message etat={message} />}
+    </div>
   );
 }
 
@@ -305,6 +369,8 @@ function CarteArticle({
   const [edition, setEdition] = useState(false);
   const [photos, setPhotos] = useState(false);
   const [factures, setFactures] = useState(false);
+  const [serie, setSerie] = useState(false);
+  const fermerSerie = useCallback(() => setSerie(false), []);
 
   if (edition) {
     return (
@@ -373,6 +439,9 @@ function CarteArticle({
             ? `${article.factures.length} facture${article.factures.length > 1 ? "s" : ""}`
             : "Ajouter une facture"}
         </button>
+        <button type="button" onClick={() => setSerie((v) => !v)} className="text-xs font-medium text-brand-accent">
+          {article.numeroSerie ? "N° de série" : "Ajouter le n° de série"}
+        </button>
         <button type="button" onClick={() => setEdition(true)} className="text-xs font-medium text-slate-600 hover:text-brand-slate">
           Modifier
         </button>
@@ -393,6 +462,8 @@ function CarteArticle({
           </button>
         </form>
       </div>
+
+      {serie && <SaisieSerie article={article} onFini={fermerSerie} />}
 
       {photos && (
         <div className="flex flex-col gap-2 rounded-md bg-slate-50 p-3">

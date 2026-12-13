@@ -1893,6 +1893,15 @@ model TableauMateriel {
   echecLe   DateTime? // dernière mise à jour ratée, tant qu'elle n'est pas rattrapée
 }
 
+// Le tableau Google Sheets de l'inventaire, tenu à jour par l'appli (ligne unique).
+model TableauInventaire {
+  id        String    @id @default("singleton")
+  fichierId String?
+  url       String?
+  majLe     DateTime?
+  echecLe   DateTime? // dernière mise à jour ratée, tant qu'elle n'est pas rattrapée
+}
+
 // Dates des bulletins CHAM d'une année scolaire, réglées par la direction (sans ligne : les
 // dates habituelles). L'historique des envois reste dans RappelBulletinCham.
 model CalendrierBulletinCham {

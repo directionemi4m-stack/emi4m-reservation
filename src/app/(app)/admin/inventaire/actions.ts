@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CATEGORIES_INVENTAIRE, ETATS_MATERIEL, lireEuros, nomDossierArticle } from "@/lib/inventaire";
+import { majTableauInventaireApres, synchroniserTableauInventaire } from "@/lib/inventaireServeur";
 import { deposerPhotoInventaire, estJetonRevoqueOuExpire, mettreALaCorbeilleDrive } from "@/lib/drive";
 import type { CategorieInventaire, EtatMateriel } from "@/generated/prisma/client";
 
@@ -14,12 +15,38 @@ async function exigerAdmin() {
   if (session?.user.role !== "ADMIN") throw new Error("Accès réservé à la direction.");
 }
 
+// La page, et le fichier d'inventaire du Drive.
+function revalider() {
+  revalidatePath("/admin/inventaire");
+  majTableauInventaireApres();
+}
+
 function champ(formData: FormData, nom: string) {
   return String(formData.get(nom) ?? "").trim();
 }
 
 const CATEGORIES = CATEGORIES_INVENTAIRE.map((c) => c.valeur) as readonly string[];
 const ETATS = ETATS_MATERIEL.map((e) => e.valeur) as readonly string[];
+
+// Plusieurs appareils sur une même fiche (« 3 cornets ») : leurs numéros se suivent, « A12, A13 ».
+const lireSerie = (formData: FormData) => champ(formData, "numeroSerie").replace(/\s+/g, " ").slice(0, 200) || null;
+
+// N° de série seul, saisi depuis la liste ; vide pour l'effacer.
+export async function enregistrerNumeroSerie(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
+  await exigerAdmin();
+  const { count } = await db.articleInventaire.updateMany({ where: { id: champ(formData, "id") }, data: { numeroSerie: lireSerie(formData) } });
+  if (!count) return { succes: false, message: "Ce bien n'existe plus." };
+  revalider();
+  return { succes: true, message: "N° de série enregistré." };
+}
+
+// Relance la mise à jour du fichier du Drive (connexion rétablie, fichier modifié à la main…).
+export async function actualiserTableauInventaire(): Promise<EtatAction> {
+  await exigerAdmin();
+  const ok = await synchroniserTableauInventaire();
+  revalidatePath("/admin/inventaire");
+  return ok ? { succes: true, message: "Fichier à jour." } : { succes: false, message: "Le fichier du Drive n'a pas pu être mis à jour." };
+}
 
 export async function enregistrerArticle(_etat: EtatAction, formData: FormData): Promise<EtatAction> {
   await exigerAdmin();
@@ -55,7 +82,7 @@ export async function enregistrerArticle(_etat: EtatAction, formData: FormData):
     designation,
     categorie: categorie as CategorieInventaire,
     marqueModele: champ(formData, "marqueModele").slice(0, 120) || null,
-    numeroSerie: champ(formData, "numeroSerie").slice(0, 80) || null,
+    numeroSerie: lireSerie(formData),
     dateAcquisition: dateBrute ? new Date(`${dateBrute}T00:00:00.000Z`) : null,
     valeurCentimes,
     lieuId,
@@ -72,7 +99,7 @@ export async function enregistrerArticle(_etat: EtatAction, formData: FormData):
   } else {
     await db.articleInventaire.create({ data: donnees });
   }
-  revalidatePath("/admin/inventaire");
+  revalider();
   return { succes: true, message: id ? "Enregistré." : "Bien ajouté." };
 }
 
@@ -80,7 +107,7 @@ export async function enregistrerArticle(_etat: EtatAction, formData: FormData):
 export async function marquerVerifie(formData: FormData) {
   await exigerAdmin();
   await db.articleInventaire.updateMany({ where: { id: champ(formData, "id") }, data: { verifieLe: new Date() } });
-  revalidatePath("/admin/inventaire");
+  revalider();
 }
 
 // Pour une erreur de saisie seulement : un bien vendu ou jeté passe en « Sorti de
@@ -88,7 +115,7 @@ export async function marquerVerifie(formData: FormData) {
 export async function supprimerArticle(formData: FormData) {
   await exigerAdmin();
   await db.articleInventaire.deleteMany({ where: { id: champ(formData, "id") } });
-  revalidatePath("/admin/inventaire");
+  revalider();
 }
 
 const TAILLE_MAX = 10 * 1024 * 1024;
@@ -135,7 +162,7 @@ export async function ajouterPhotos(formData: FormData): Promise<EtatAction> {
     }
   } catch (erreur) {
     console.error("Envoi d'une photo d'inventaire impossible :", erreur);
-    revalidatePath("/admin/inventaire");
+    revalider();
     return {
       succes: false,
       message: estJetonRevoqueOuExpire(erreur)
@@ -143,7 +170,7 @@ export async function ajouterPhotos(formData: FormData): Promise<EtatAction> {
         : "L'envoi a échoué. Réessayez dans quelques instants.",
     };
   }
-  revalidatePath("/admin/inventaire");
+  revalider();
   return { succes: true, message: photos.length > 1 ? `${photos.length} photos ajoutées.` : "Photo ajoutée." };
 }
 
@@ -158,5 +185,5 @@ export async function retirerPhoto(formData: FormData) {
     console.error("Mise à la corbeille de la photo impossible :", erreur);
   }
   await db.photoInventaire.delete({ where: { id: photo.id } });
-  revalidatePath("/admin/inventaire");
+  revalider();
 }

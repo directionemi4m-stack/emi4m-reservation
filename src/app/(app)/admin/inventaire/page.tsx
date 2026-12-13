@@ -1,11 +1,11 @@
 import { db } from "@/lib/db";
 import { anneeScolaireDebut } from "@/lib/fraisRecap";
-import { ListeInventaire, type ArticleVue } from "@/components/inventaire/Inventaire";
+import { FichierInventaire, ListeInventaire, type ArticleVue } from "@/components/inventaire/Inventaire";
 
 // Inventaire du matériel de l'école, repris de l'inventaire des immobilisations du
 // comptable et complété sur le terrain (lieu, état, n° de série, photos). Direction seule.
 export default async function InventairePage() {
-  const [articles, lieux, factures] = await Promise.all([
+  const [articles, lieux, factures, tableau] = await Promise.all([
     db.articleInventaire.findMany({
       include: {
         lieu: { select: { nom: true } },
@@ -16,6 +16,7 @@ export default async function InventairePage() {
     }),
     db.lieuPresence.findMany({ where: { actif: true }, orderBy: { nom: "asc" }, select: { id: true, nom: true } }),
     db.facture.findMany({ orderBy: { date: "desc" }, select: { id: true, nomFichier: true, fournisseur: true } }),
+    db.tableauInventaire.findUnique({ where: { id: "singleton" } }),
   ]);
 
   const vues: ArticleVue[] = articles.map((a) => ({
@@ -55,6 +56,7 @@ export default async function InventairePage() {
           note la date du dernier contrôle.
         </p>
       </div>
+      <FichierInventaire url={tableau?.url ?? null} majLe={tableau?.majLe?.toISOString() ?? null} echec={Boolean(tableau?.echecLe)} />
       <ListeInventaire articles={vues} lieux={lieux} debutAnneeScolaire={debut} contexte={contexte} />
     </div>
   );
