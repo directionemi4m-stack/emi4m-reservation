@@ -51,6 +51,7 @@ export async function genererReleveSacem(params: {
   finIncluse: Date;
   evenements: EvenementReleve[];
   declaration?: InfosDeclaration;
+  signature?: Uint8Array | null; // signature de la direction (PNG), posée d'office sur une déclaration
 }): Promise<Uint8Array> {
   const { coordonnees: c, debut, finIncluse, evenements, declaration } = params;
   // Signé par la direction, jamais par la présidence (le représentant légal n'y figure pas).
@@ -223,11 +224,16 @@ export async function genererReleveSacem(params: {
   }
 
   // Attestation.
-  place(60);
+  const signature = params.signature ? await pdf.embedPng(copieIndependante(params.signature)) : null;
+  place(signature ? 84 : 60);
   y -= 6;
   texte(page, `${unique ? "Déclaration établie" : "Relevé établi"} d'après les programmes saisis par les professeurs dans l'appli ${c.sigle}.`, MARGE, y, 9, normale, GRIS);
   texte(page, `Certifié exact, le ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${directeur ? `, par ${directeur}, pour la direction` : ", par la direction"}.`, MARGE, y - 14, 9, normale);
   texte(page, "Signature de la direction :", MARGE + 330, y - 14, 9, normale);
+  if (signature) {
+    const { width, height } = signature.scaleToFit(150, 52);
+    page.drawImage(signature, { x: MARGE + 330, y: y - 20 - height, width, height });
+  }
 
   const pages = pdf.getPages();
   pages.forEach((p, i) => {

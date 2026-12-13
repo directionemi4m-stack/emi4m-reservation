@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { urlBase } from "@/lib/url";
+import { MAIL_DIRECTION } from "@/lib/clesServeur";
 import { attendPresidence, envoyerLienPresidence } from "@/lib/contratsServeur";
 
 export type EtatAction = { succes: boolean; message?: string };
@@ -45,7 +46,7 @@ export async function enregistrerCoordonnees(_etat: EtatAction, formData: FormDa
   if (donnees.presidenceEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(donnees.presidenceEmail)) {
     return { succes: false, message: "Le mail de la présidence n'est pas valide." };
   }
-  const avant = await db.coordonneesEcole.findUnique({ where: { id: "singleton" }, select: { presidenceNom: true, presidenceEmail: true } });
+  const avant = await db.coordonneesEcole.findUnique({ where: { id: "singleton" }, select: { presidenceNom: true, presidenceEmail: true, directionNom: true } });
   await db.coordonneesEcole.upsert({ where: { id: "singleton" }, create: donnees, update: donnees });
 
   // Changement de présidence : l'ancien lien de signature ne vaut plus, et les documents en
@@ -58,6 +59,13 @@ export async function enregistrerCoordonnees(_etat: EtatAction, formData: FormDa
       suite = erreur ? ` ${erreur}` : " Les contrats en attente ont été envoyés à la nouvelle présidence.";
     }
     revalidatePath("/admin/contrats");
+  }
+  // Changement de direction : la signature enregistrée est celle de l'ancienne personne, elle ne
+  // doit plus être posée d'office (déclarations SACEM). La nouvelle dessinera la sienne.
+  const cle = (n: string | null | undefined) => (n ?? "").normalize("NFD").replace(/[^a-zA-Z]/g, "").toLowerCase();
+  if (avant?.directionNom && cle(avant.directionNom) !== cle(donnees.directionNom)) {
+    const { count } = await db.signatureBulletin.deleteMany({ where: { user: { email: { equals: MAIL_DIRECTION, mode: "insensitive" } } } });
+    if (count) suite += " L'ancienne signature de la direction est retirée : la nouvelle sera reprise dès la prochaine signature dans l'appli.";
   }
   revalidatePath("/admin/parametres/ecole");
   revalidatePath("/admin/sacem");

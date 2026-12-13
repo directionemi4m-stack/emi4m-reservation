@@ -43,7 +43,7 @@ export default async function SacemPage({ searchParams }: { searchParams: Promis
         </p>
         <p className="mt-2 text-sm text-slate-500">
           Le lendemain de chaque représentation, sa déclaration SACEM (organisateur, date, lieu, entrée, spectateurs, recettes et
-          dépenses, programme des œuvres) est envoyée sur la boîte de la direction et rangée dans le Drive, dossier « Déclarations
+          dépenses, programme des œuvres), signée par la direction, est envoyée sur la boîte de la direction et rangée dans le Drive, dossier « Déclarations
           SACEM ». Complétez entrées, recettes et dépenses sous la représentation, puis renvoyez-la si besoin.
         </p>
       </div>

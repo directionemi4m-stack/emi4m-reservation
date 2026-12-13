@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { MAIL_DIRECTION } from "@/lib/clesServeur";
 import { lireCoordonnees } from "@/lib/coordonneesServeur";
 import { infosDeclaration, infosManquantes, nomFichierDeclaration, representationsADeclarer } from "@/lib/declarationSacem";
 import { deposerDocumentDevis } from "@/lib/drive";
@@ -16,11 +17,16 @@ const inclusion = {
   },
 };
 
-// Le PDF de la déclaration d'une représentation (aperçu, envoi).
+// Le PDF de la déclaration d'une représentation (aperçu, envoi), signé d'office par la
+// direction : la dernière signature dessinée sur son compte (bulletins CHAM, clés…).
 export async function pdfDeclarationSacem(evenementId: string) {
-  const [e, coordonnees] = await Promise.all([db.evenementSaison.findUnique({ where: { id: evenementId }, include: inclusion }), lireCoordonnees()]);
+  const [e, coordonnees, signature] = await Promise.all([
+    db.evenementSaison.findUnique({ where: { id: evenementId }, include: inclusion }),
+    lireCoordonnees(),
+    db.signatureBulletin.findFirst({ where: { user: { email: { equals: MAIL_DIRECTION, mode: "insensitive" } } }, select: { image: true } }),
+  ]);
   if (!e) return null;
-  const pdf = await genererReleveSacem({ coordonnees, debut: e.date, finIncluse: e.date, evenements: [versReleve(e)], declaration: infosDeclaration(e) });
+  const pdf = await genererReleveSacem({ coordonnees, debut: e.date, finIncluse: e.date, evenements: [versReleve(e)], declaration: infosDeclaration(e), signature: signature?.image });
   return { evenement: e, pdf, nomFichier: nomFichierDeclaration(e) };
 }
 
