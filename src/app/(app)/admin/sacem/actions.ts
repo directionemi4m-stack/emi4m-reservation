@@ -62,5 +62,6 @@ export async function enregistrerDeclarationSacem(_etat: EtatAction, fd: FormDat
     }
   }
   revalidatePath("/admin/sacem");
+  revalidatePath(`/saison/${e.id}`);
   return { succes: true, message };
 }

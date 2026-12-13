@@ -1,6 +1,38 @@
 import { db } from "@/lib/db";
 import { TYPES_SACEM } from "@/lib/programmes";
+import { infosDeclaration, infosManquantes } from "@/lib/declarationSacem";
 import type { EvenementReleve } from "@/lib/recapSacemPdf";
+import type { DeclarationVue } from "@/components/sacem/DeclarationSacem";
+
+// Aujourd'hui à minuit UTC, pour repérer les représentations passées.
+export const debutDuJour = () => {
+  const m = new Date();
+  return new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate()));
+};
+const enEuros = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ",").replace(",00", ""));
+
+// La déclaration telle qu'affichée et complétée à l'écran (page SACEM, page de l'événement).
+export function vueDeclaration(
+  e: Parameters<typeof infosDeclaration>[0] & { id: string; date: Date; inscriptions: unknown[]; sacemEnvoyeeLe: Date | null; sacemUrl: string | null },
+  aujourdHui: Date
+): DeclarationVue {
+  const passe = e.date < aujourdHui;
+  return {
+    id: e.id,
+    passe,
+    aUnProgramme: e.inscriptions.length > 0,
+    entreePayante: e.sacemEntreePayante,
+    tarifs: e.sacemTarifs ?? "",
+    entrees: e.sacemEntrees?.toString() ?? "",
+    jauge: e.sacemJauge?.toString() ?? "",
+    recettes: enEuros(e.sacemRecettesCentimes),
+    recettesAnnexes: enEuros(e.sacemRecettesAnnexesCentimes),
+    depenses: enEuros(e.sacemDepensesCentimes),
+    envoyeeLe: e.sacemEnvoyeeLe ? e.sacemEnvoyeeLe.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : null,
+    url: e.sacemUrl,
+    manquantes: passe || e.sacemEnvoyeeLe ? infosManquantes(infosDeclaration(e)) : [],
+  };
+}
 
 // Les représentations d'une période (heures musicales, concerts, auditions, autres) avec
 // les œuvres jouées à chaque passage, dans l'ordre du programme.

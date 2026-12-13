@@ -2,18 +2,10 @@ import Link from "next/link";
 import { IconFileTypePdf } from "@tabler/icons-react";
 import { lireCoordonnees } from "@/lib/coordonneesServeur";
 import { saisonARentrer } from "@/lib/rentree";
-import { evenementsSacem, lirePeriode } from "@/lib/sacemServeur";
+import { debutDuJour, evenementsSacem, lirePeriode, vueDeclaration } from "@/lib/sacemServeur";
 import { libelleLieu, libelleTypeEvenement } from "@/lib/saison";
-import { infosDeclaration, infosManquantes } from "@/lib/declarationSacem";
 import { DeclarationSacem } from "@/components/sacem/DeclarationSacem";
 
-const enEuros = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ",").replace(",00", ""));
-
-// Aujourd'hui à minuit UTC, pour repérer les représentations passées.
-const debutDuJour = () => {
-  const m = new Date();
-  return new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate()));
-};
 const jour = (d: Date) => d.toISOString().slice(0, 10);
 const dateCourte = (d: Date) => d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const champClass =
@@ -44,7 +36,7 @@ export default async function SacemPage({ searchParams }: { searchParams: Promis
         <p className="mt-2 text-sm text-slate-500">
           Le lendemain de chaque représentation, sa déclaration SACEM (organisateur, date, lieu, entrée, spectateurs, recettes et
           dépenses, programme des œuvres), signée par la direction, est envoyée sur la boîte de la direction et rangée dans le Drive, dossier « Déclarations
-          SACEM ». Complétez entrées, recettes et dépenses sous la représentation, puis renvoyez-la si besoin.
+          SACEM ». Complétez spectateurs, jauge, recettes et dépenses sous la représentation (ou sur sa page, dans la saison), puis renvoyez-la si besoin.
         </p>
       </div>
 
@@ -116,21 +108,7 @@ export default async function SacemPage({ searchParams }: { searchParams: Promis
               </span>
               <DeclarationSacem
                 ouvert={p.evenement === e.id}
-                d={{
-                  id: e.id,
-                  passe,
-                  aUnProgramme: e.inscriptions.length > 0,
-                  entreePayante: e.sacemEntreePayante,
-                  tarifs: e.sacemTarifs ?? "",
-                  entrees: e.sacemEntrees?.toString() ?? "",
-                  jauge: e.sacemJauge?.toString() ?? "",
-                  recettes: enEuros(e.sacemRecettesCentimes),
-                  recettesAnnexes: enEuros(e.sacemRecettesAnnexesCentimes),
-                  depenses: enEuros(e.sacemDepensesCentimes),
-                  envoyeeLe: e.sacemEnvoyeeLe ? e.sacemEnvoyeeLe.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : null,
-                  url: e.sacemUrl,
-                  manquantes: passe || e.sacemEnvoyeeLe ? infosManquantes(infosDeclaration(e)) : [],
-                }}
+                d={vueDeclaration(e, aujourdHui)}
               />
             </li>
           );

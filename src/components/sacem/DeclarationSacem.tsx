@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { IconFileTypePdf } from "@tabler/icons-react";
+import { IconFileTypePdf, IconPencil } from "@tabler/icons-react";
 import { useSoumission } from "@/lib/useSoumission";
 import { enregistrerDeclarationSacem, type EtatAction } from "@/app/(app)/admin/sacem/actions";
 
@@ -60,10 +60,18 @@ export function DeclarationSacem({ d, ouvert = false }: { d: DeclarationVue; ouv
         <a href={`/api/sacem?evenement=${d.id}`} target="_blank" rel="noopener" className="flex items-center gap-1 text-brand-accent hover:underline">
           <IconFileTypePdf size={14} aria-hidden /> Aperçu
         </a>
-        <button type="button" onClick={() => setDeplie((v) => !v)} className="font-medium text-slate-600 hover:text-brand-slate">
-          {deplie ? "Fermer" : "Entrées, recettes, dépenses…"}
-        </button>
-      </div>
+        </div>
+      <button
+        type="button"
+        onClick={() => setDeplie((v) => !v)}
+        aria-expanded={deplie}
+        className={`inline-flex items-center gap-1.5 self-start rounded-md border px-3 py-1.5 text-sm font-medium ${
+          d.manquantes.length > 0 && !deplie ? "border-brand-accent text-brand-accent hover:bg-brand-accent/5" : "border-slate-300 text-slate-700 hover:bg-slate-50"
+        }`}
+      >
+        <IconPencil size={15} aria-hidden />
+        {deplie ? "Fermer" : "Spectateurs, jauge, recettes et dépenses"}
+      </button>
 
       {deplie && (
         <form onSubmit={soumettre} className="flex flex-col gap-2 rounded-md bg-slate-50 p-3">
@@ -78,8 +86,8 @@ export function DeclarationSacem({ d, ouvert = false }: { d: DeclarationVue; ouv
             </label>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {libelle("Spectateurs", <input name="entrees" inputMode="numeric" defaultValue={d.entrees} className={champClass} />)}
-            {libelle("Jauge de la salle", <input name="jauge" inputMode="numeric" defaultValue={d.jauge} className={champClass} />)}
+            {libelle("Nombre de spectateurs", <input name="entrees" inputMode="numeric" placeholder="ex. 60" defaultValue={d.entrees} className={champClass} />)}
+            {libelle("Jauge (places de la salle)", <input name="jauge" inputMode="numeric" placeholder="ex. 120" defaultValue={d.jauge} className={champClass} />)}
             {payante && libelle("Prix des places", <input name="tarifs" defaultValue={d.tarifs} placeholder="10 € ; 5 € réduit" className={champClass} />)}
             {payante && libelle("Recettes billetterie (€ TTC)", <input name="recettes" inputMode="decimal" defaultValue={d.recettes} className={champClass} />)}
             {libelle("Recettes annexes (€)", <input name="recettesAnnexes" inputMode="decimal" defaultValue={d.recettesAnnexes} placeholder="buvette…" className={champClass} />)}

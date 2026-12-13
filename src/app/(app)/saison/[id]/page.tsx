@@ -9,7 +9,9 @@ import { anneeScolaireDebut } from "@/lib/fraisRecap";
 import { formaterMinutage, libelleLieu, minutageEditable } from "@/lib/saison";
 import { deplacerInscription } from "../actions";
 import { nomAffiche, rapprocheurAnnuaire } from "@/lib/annuaireEleves";
-import { acceptePassages } from "@/lib/programmes";
+import { acceptePassages, TYPES_SACEM } from "@/lib/programmes";
+import { debutDuJour, vueDeclaration } from "@/lib/sacemServeur";
+import { DeclarationSacem } from "@/components/sacem/DeclarationSacem";
 import { PlansConcert } from "@/components/plans/PlansConcert";
 import { FormPagePublique } from "@/components/saison/FormPagePublique";
 import { PartagerEvenement } from "@/components/saison/PartagerEvenement";
@@ -77,6 +79,7 @@ export default async function ProgrammeEvenementPage({
   const afficheUrl = evenement.affiche ? cheminAffiche(evenement.id, evenement.affiche.majLe) : null;
   const lienPublic = `${await urlBase()}${cheminPublic(evenement.id)}`;
   const partageable = evenement.type !== "EXAMEN";
+  const sacem = estAdmin && (TYPES_SACEM as readonly string[]).includes(evenement.type) ? vueDeclaration(evenement, debutDuJour()) : null;
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
@@ -100,6 +103,13 @@ export default async function ProgrammeEvenementPage({
           </p>
         )}
       </div>
+
+      {sacem && (
+        <section className="flex flex-col gap-2 rounded-lg bg-white p-4 shadow-sm">
+          <h2 className="text-sm font-semibold text-brand-slate">Déclaration SACEM</h2>
+          <DeclarationSacem d={sacem} ouvert={sacem.manquantes.length > 0} />
+        </section>
+      )}
 
       {partageable && (estAdmin || evenement.pagePublique) && (
         <section className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-sm">
