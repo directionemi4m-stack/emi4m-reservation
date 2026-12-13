@@ -39,7 +39,7 @@ export function CoordonneesForm({ coordonnees }: { coordonnees: Coordonnees }) {
       {champ("numeroSacem", "Numéro de client SACEM", "Figure sur vos courriers ou factures SACEM")}
       <h2 className="mt-2 text-sm font-semibold text-brand-slate sm:col-span-2">Direction</h2>
       <p className="-mt-2 text-xs text-slate-500 sm:col-span-2">
-        Nom affiché sur les bulletins CHAM à la place du compte de la direction. Si la direction change, modifiez-le ici : les prochaines
+        Nom affiché sur les bulletins CHAM à la place du compte de la direction, et signataire des déclarations SACEM. Si la direction change, modifiez-le ici : les prochaines
         signatures porteront le nouveau nom, celles déjà faites gardent le nom de la personne qui a signé.
       </p>
       {champ("directionNom", "Prénom et nom", "Ex. « Nicolas Bercovitz »")}

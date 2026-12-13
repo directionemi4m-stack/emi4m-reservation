@@ -53,6 +53,8 @@ export async function genererReleveSacem(params: {
   declaration?: InfosDeclaration;
 }): Promise<Uint8Array> {
   const { coordonnees: c, debut, finIncluse, evenements, declaration } = params;
+  // Signé par la direction, jamais par la présidence (le représentant légal n'y figure pas).
+  const directeur = c.directionNom?.trim() || null;
   const unique = declaration ? evenements[0] : undefined;
   const periode = unique ? `du ${dateCourte(unique.date)}` : `du ${dateCourte(debut)} au ${dateCourte(finIncluse)}`;
   const nomDocument = unique ? `Déclaration SACEM — ${unique.titre} ${periode}` : `Relevé des programmes ${periode}`;
@@ -98,7 +100,7 @@ export async function genererReleveSacem(params: {
   const officiel = [
     c.siret && `SIRET : ${c.siret}`,
     c.numeroSacem && `N° client SACEM : ${c.numeroSacem}`,
-    c.representant && `Représentant : ${c.representant}`,
+    directeur && `Déclarant : ${directeur}, direction`,
   ].filter(Boolean) as string[];
   const hauteurBloc = Math.max(infos.length, officiel.length + 1) * 12 + 14;
   page.drawRectangle({ x: MARGE, y: y - hauteurBloc, width: LARGEUR - 2 * MARGE, height: hauteurBloc, color: FOND });
@@ -224,8 +226,8 @@ export async function genererReleveSacem(params: {
   place(60);
   y -= 6;
   texte(page, `${unique ? "Déclaration établie" : "Relevé établi"} d'après les programmes saisis par les professeurs dans l'appli ${c.sigle}.`, MARGE, y, 9, normale, GRIS);
-  texte(page, `Certifié exact, le ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${c.representant ? `, par ${c.representant}` : ""}.`, MARGE, y - 14, 9, normale);
-  texte(page, "Signature :", MARGE + 330, y - 14, 9, normale);
+  texte(page, `Certifié exact, le ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${directeur ? `, par ${directeur}, pour la direction` : ", par la direction"}.`, MARGE, y - 14, 9, normale);
+  texte(page, "Signature de la direction :", MARGE + 330, y - 14, 9, normale);
 
   const pages = pdf.getPages();
   pages.forEach((p, i) => {
