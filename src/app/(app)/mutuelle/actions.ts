@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { lireSignature } from "@/lib/bulletinsCham";
 import { MAIL_DIRECTION } from "@/lib/clesServeur";
 import { mettreALaCorbeilleDrive } from "@/lib/drive";
-import { estMotif, estTypePiece, VERSION_BULLETIN, VERSION_DISPENSE } from "@/lib/mutuelle";
+import { estMotif, estTypePiece, PIECES_NOMMEES, VERSION_BULLETIN, VERSION_DISPENSE } from "@/lib/mutuelle";
 import { archiverDocument, enregistrerPiece } from "@/lib/mutuelleServeur";
 import { envoyerPush } from "@/lib/push";
 import { scanEnPdf } from "@/lib/scanEnPdf";
@@ -144,6 +144,7 @@ export async function deposerPieceMutuelle(_e: EtatAction, fd: FormData): Promis
   if (!estTypePiece(type)) return { succes: false, message: "Choisissez le type de document." };
   const libelle = String(fd.get("libelle") ?? "").trim().slice(0, 60);
   if (type === "AUTRE" && !libelle) return { succes: false, message: "Précisez de quel document il s'agit." };
+  if (PIECES_NOMMEES.includes(type) && !libelle) return { succes: false, message: "Indiquez pour qui est ce document." };
   const pdf = await scanEnPdf(fd, "fichiers");
   if (!pdf) return { succes: false, message: "Ajoutez un PDF ou des photos." };
   if ("erreur" in pdf) return { succes: false, message: pdf.erreur };

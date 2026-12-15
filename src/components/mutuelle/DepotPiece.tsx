@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSoumission, type EtatSoumission } from "@/lib/useSoumission";
 import { ChoixScan } from "@/components/achats/ChoixScan";
-import { LIBELLE_PIECE, type TypePiece } from "@/lib/mutuelle";
+import { LIBELLE_PIECE, PIECES_NOMMEES, type TypePiece } from "@/lib/mutuelle";
 
 // Dépôt d'une pièce du dossier mutuelle depuis le téléphone : un PDF, ou des photos passées
 // au scanner (feuille repérée, redressée, nettoyée), réunies en un PDF.
@@ -11,11 +11,13 @@ export function DepotPiece({
   action,
   types,
   dossierId,
+  personnes = [],
   compact = false,
 }: {
   action: (e: EtatSoumission, fd: FormData) => Promise<EtatSoumission>;
   types: TypePiece[];
   dossierId?: string;
+  personnes?: string[]; // prénoms des personnes à couvrir, pour nommer la pièce
   compact?: boolean;
 }) {
   const [etat, soumettre, enCours] = useSoumission(action, { succes: true });
@@ -41,6 +43,22 @@ export function DepotPiece({
       </label>
       {type === "AUTRE" && (
         <input name="libelle" maxLength={60} placeholder="De quel document s'agit-il ?" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+      )}
+      {PIECES_NOMMEES.includes(type) && (
+        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+          Pour qui ? Un envoi par personne, pour ne pas les mélanger.
+          {personnes.length > 0 ? (
+            <select name="libelle" className="w-fit rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800">
+              {personnes.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input name="libelle" maxLength={60} placeholder="Prénom de la personne" className="rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+          )}
+        </label>
       )}
       <ChoixScan libelle="Fichier" />
       <div className="flex flex-wrap items-center gap-3">

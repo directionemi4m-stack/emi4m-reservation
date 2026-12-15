@@ -5,8 +5,9 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lireSignature } from "@/lib/bulletinsCham";
 import { deposerFichierMutuelle, mettreALaCorbeilleDrive } from "@/lib/drive";
-import { estChoix, estMotif, estTypePiece } from "@/lib/mutuelle";
+import { estChoix, estMotif, estTypePiece, PIECES_NOMMEES } from "@/lib/mutuelle";
 import { archiverDocument, enregistrerPiece, relancerSalarie } from "@/lib/mutuelleServeur";
+import { decouperParPage } from "@/lib/pdfPages";
 import { scanEnPdf } from "@/lib/scanEnPdf";
 import { urlBase } from "@/lib/url";
 import { demanderVolet2, rouvrirVolet2 } from "@/lib/volet2Serveur";
@@ -110,6 +111,7 @@ export async function deposerPieceDirection(_e: EtatAction, fd: FormData): Promi
   if (!estTypePiece(type)) return { succes: false, message: "Choisissez le type de document." };
   const libelle = texte(fd, "libelle", 60);
   if (type === "AUTRE" && !libelle) return { succes: false, message: "Précisez de quel document il s'agit." };
+  if (PIECES_NOMMEES.includes(type) && !libelle) return { succes: false, message: "Indiquez pour qui est ce document." };
   const pdf = await scanEnPdf(fd, "fichiers");
   if (!pdf) return { succes: false, message: "Ajoutez un PDF ou des photos." };
   if ("erreur" in pdf) return { succes: false, message: pdf.erreur };
@@ -117,6 +119,24 @@ export async function deposerPieceDirection(_e: EtatAction, fd: FormData): Promi
   await enregistrerPiece({ dossierId, type, libelle, pdf, deposeParId: session.user.impersonation?.direction.id ?? session.user.id });
   rafraichir();
   return { succes: true, message: "Document ajouté au dossier." };
+}
+
+// Un fichier qui réunit les attestations de plusieurs personnes : une pièce par page, pour
+// que chacune porte son prénom et qu'on ne s'y perde plus.
+export async function decouperPiece(fd: FormData) {
+  const session = await direction();
+  if (!session) return;
+  const p = await db.pieceMutuelle.findUnique({
+    where: { id: String(fd.get("id") ?? "") },
+    select: { id: true, dossierId: true, type: true, contenu: true, driveFileId: true, deposeParId: true },
+  });
+  if (!p) return;
+  const pages = await decouperParPage(p.contenu);
+  if (pages.length < 2) return;
+  for (const page of pages) await enregistrerPiece({ dossierId: p.dossierId, type: p.type, pdf: page, deposeParId: p.deposeParId });
+  await db.pieceMutuelle.delete({ where: { id: p.id } });
+  if (p.driveFileId) await mettreALaCorbeilleDrive(p.driveFileId).catch(() => {});
+  rafraichir();
 }
 
 // Une attestation ou un certificat peut couvrir plusieurs personnes en un seul fichier : la

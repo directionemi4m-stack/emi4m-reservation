@@ -2262,7 +2262,8 @@ model PieceMutuelle {
   dossierId   String
   dossier     DossierMutuelle   @relation(fields: [dossierId], references: [id], onDelete: Cascade)
   type        TypePieceMutuelle
-  libelle     String? // pour « Autre »
+  libelle     String? // pour « Autre », et le prénom de la personne concernée (ayant droit)
+  pages       Int               @default(1)
   contenu     Bytes
   mimeType    String
   nomFichier  String

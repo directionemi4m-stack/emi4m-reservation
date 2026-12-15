@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { deposerFichierMutuelle } from "@/lib/drive";
 import { envoyerMailRelanceMutuelle } from "@/lib/mail";
 import {
+  accepteLibelle,
   delaiRetour,
   ETAPES_EMPLOYEUR,
   LIBELLE_PIECE,
@@ -13,6 +14,7 @@ import {
   type TypePiece,
 } from "@/lib/mutuelle";
 import { genererDispense, signerBulletin } from "@/lib/mutuellePdf";
+import { nbPages } from "@/lib/pdfPages";
 import { creerZip, type FichierZip } from "@/lib/zip";
 
 export function chargerDossier(id: string) {
@@ -107,8 +109,9 @@ export async function enregistrerPiece(params: {
     data: {
       dossierId: params.dossierId,
       type: params.type,
-      libelle: params.type === "AUTRE" ? params.libelle?.trim() || null : null,
+      libelle: accepteLibelle(params.type) ? params.libelle?.trim() || null : null,
       contenu: Uint8Array.from(params.pdf),
+      pages: await nbPages(params.pdf).catch(() => 1),
       mimeType: "application/pdf",
       nomFichier,
       deposeParId: params.deposeParId,

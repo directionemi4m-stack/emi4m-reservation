@@ -64,6 +64,10 @@ describe("noms de fichiers", () => {
     expect(nomDossierSalarie({ nom: "Genay", prenom: "Marie-Bénédicte" })).toBe("GENAY_Marie-Bénédicte");
     expect(nomFichierPiece({ nom: "Rival", prenom: "Jeanne" }, "ATTESTATION_AMELI", "pdf")).toBe("Attestation_ameli_RIVAL_Jeanne.pdf");
     expect(nomFichierPiece({ nom: "Rival", prenom: "Jeanne" }, "AUTRE", "jpg", "Carte / mutuelle")).toBe("Carte_mutuelle_RIVAL_Jeanne.jpg");
+    // Les pièces d'un ayant droit portent son prénom : une attestation par personne.
+    expect(nomFichierPiece({ nom: "Genay", prenom: "Marie-Bénédicte" }, "ATTESTATION_AYANT_DROIT", "pdf", "Pierre")).toBe("Attestation_ameli_Pierre_GENAY_Marie-Bénédicte.pdf");
+    expect(nomFichierPiece({ nom: "Genay", prenom: "Marie-Bénédicte" }, "CERTIFICAT_SCOLARITE", "pdf", "Étienne")).toBe("Certificat_scolarite_Étienne_GENAY_Marie-Bénédicte.pdf");
+    expect(nomFichierPiece({ nom: "Genay", prenom: "Marie-Bénédicte" }, "ATTESTATION_AYANT_DROIT", "pdf")).toBe("Attestation_ameli_ayant_droit_GENAY_Marie-Bénédicte.pdf");
   });
 });
 

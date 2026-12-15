@@ -71,6 +71,8 @@ export default async function MaMutuellePage() {
           "AUTRE",
         ]
       : ["RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"];
+  // Prénoms des personnes à couvrir : chaque attestation ou certificat déposé porte le sien.
+  const personnes = volet2 ? lireDonnees(volet2.donnees).beneficiaires.map((b) => b.prenom.trim()).filter(Boolean) : [];
   const bloque = !!session!.user.impersonation;
   const peutSigner = d.choix !== "A_DECIDER" && (dispense ? !!d.motifDispense : !!d.bulletinNomFichier);
 
@@ -197,7 +199,7 @@ export default async function MaMutuellePage() {
               {d.pieces.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <div className="min-w-0">
-                    <p className="text-sm text-slate-800">{p.type === "AUTRE" && p.libelle ? p.libelle : LIBELLE_PIECE[p.type]}</p>
+                    <p className="text-sm text-slate-800">{p.type === "AUTRE" && p.libelle ? p.libelle : p.libelle ? `${LIBELLE_PIECE[p.type]} : ${p.libelle}` : LIBELLE_PIECE[p.type]}</p>
                     <p className="text-xs text-slate-500">Déposé le {jour(p.deposeLe)}{p.deposeParId !== session!.user.id ? " par la direction" : ""}</p>
                   </div>
                   <div className="flex items-center gap-3">
@@ -217,7 +219,7 @@ export default async function MaMutuellePage() {
               ))}
             </ul>
           )}
-          <DepotPiece action={deposerPieceMutuelle} types={types} />
+          <DepotPiece action={deposerPieceMutuelle} types={types} personnes={personnes} />
         </section>
       )}
 

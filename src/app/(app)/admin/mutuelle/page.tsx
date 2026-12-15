@@ -3,11 +3,11 @@ import { db } from "@/lib/db";
 import { lireCoordonnees } from "@/lib/coordonneesServeur";
 import { lienDossierMutuelle } from "@/lib/drive";
 import { etapesEmployeur, etatDossier } from "@/lib/mutuelleServeur";
-import { attendus, DATE_LIMITE_RETOUR, LIBELLE_CHOIX, LIBELLE_PIECE, libelleMotif, signeSalarie, statut, type TypePiece } from "@/lib/mutuelle";
+import { attendus, DATE_LIMITE_RETOUR, LIBELLE_CHOIX, LIBELLE_PIECE, libelleMotif, PIECES_NOMMEES, signeSalarie, statut, type TypePiece } from "@/lib/mutuelle";
 import { BadgeStatut } from "@/components/mutuelle/BadgeStatut";
 import { DepotPiece } from "@/components/mutuelle/DepotPiece";
 import { AjoutDossier, BoutonRelance, BoutonVolet2, EnvoiFichier, FormDossier, FormRetraite, SignatureEmployeur } from "@/components/mutuelle/AdminMutuelle";
-import { annulerSignatures, basculerEtape, deposerFichierEtape, deposerPieceDirection, marquerPiecesVerifiees, noterEtape, remplacerBulletin, retirerVolet2, rouvrirVolet2Salarie, supprimerPiece } from "./actions";
+import { annulerSignatures, basculerEtape, decouperPiece, deposerFichierEtape, deposerPieceDirection, marquerPiecesVerifiees, noterEtape, remplacerBulletin, retirerVolet2, rouvrirVolet2Salarie, supprimerPiece } from "./actions";
 
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -36,7 +36,7 @@ export default async function AdminMutuellePage() {
         documentUrl: true,
         user: { select: { actif: true } },
         volet2: { select: { signeLe: true, nbACouvrir: true, nbCertificats: true, piecesVerifiees: true, demandeLe: true } },
-        pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
+        pieces: { select: { id: true, type: true, libelle: true, pages: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
       },
     }),
     etapesEmployeur(),
@@ -164,9 +164,17 @@ export default async function AdminMutuellePage() {
                         {d.pieces.map((p) => (
                           <li key={p.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
                             <a href={`/api/mutuelle/pieces/${p.id}`} target="_blank" rel="noopener" className="font-medium text-brand-accent underline">
-                              {p.type === "AUTRE" && p.libelle ? p.libelle : LIBELLE_PIECE[p.type]}
+                              {p.type === "AUTRE" && p.libelle ? p.libelle : p.libelle ? `${LIBELLE_PIECE[p.type]} : ${p.libelle}` : LIBELLE_PIECE[p.type]}
                             </a>
                             <span>{jour(p.deposeLe)}</span>
+                            {p.pages > 1 && PIECES_NOMMEES.includes(p.type) && (
+                              <form action={decouperPiece}>
+                                <input type="hidden" name="id" value={p.id} />
+                                <button type="submit" className="text-slate-500 underline hover:text-brand-slate">
+                                  découper ses {p.pages} pages
+                                </button>
+                              </form>
+                            )}
                             <form action={supprimerPiece}>
                               <input type="hidden" name="id" value={p.id} />
                               <button type="submit" className="text-slate-400 underline hover:text-status-occupee">

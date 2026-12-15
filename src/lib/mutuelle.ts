@@ -228,7 +228,16 @@ export function nomFichierDocument(p: { nom: string; prenom: string }, choix: Ch
   return `${base}_${nomDossierSalarie(p)}${signe ? "_signe" : ""}.pdf`;
 }
 
+// Les pièces qui concernent une autre personne que le salarié portent son prénom : « pour qui ».
+export const PIECES_NOMMEES: TypePiece[] = ["ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE"];
+export const accepteLibelle = (type: TypePiece) => type === "AUTRE" || PIECES_NOMMEES.includes(type);
+
 export function nomFichierPiece(p: { nom: string; prenom: string }, type: TypePiece, extension: string, libelle?: string | null) {
+  const propre = (t: string) => t.trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_").slice(0, 40);
+  if (PIECES_NOMMEES.includes(type) && libelle?.trim()) {
+    const quoi = { ATTESTATION_AYANT_DROIT: "Attestation_ameli", CERTIFICAT_SCOLARITE: "Certificat_scolarite" }[type as "ATTESTATION_AYANT_DROIT" | "CERTIFICAT_SCOLARITE"];
+    return `${quoi}_${propre(libelle)}_${nomDossierSalarie(p)}.${extension}`;
+  }
   const quoi =
     type === "AUTRE" && libelle?.trim()
       ? libelle.trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_").slice(0, 40)
