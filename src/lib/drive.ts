@@ -4,6 +4,7 @@ import { Readable } from "stream";
 import { db } from "@/lib/db";
 import type { TypeDocument } from "@/generated/prisma/client";
 import { envoyerMailConnexionDriveInterrompue, type MotifAlerteDrive } from "@/lib/mail";
+import { ETATS_MATERIEL, libelleEtat } from "@/lib/inventaire";
 
 // Un compte de service n'a pas de quota de stockage Drive : il peut modifier des
 // fichiers existants (d'où la sync Sheets qui fonctionne) mais pas y déposer de
@@ -1044,11 +1045,16 @@ export async function ecrireTableauInventaire(lignes: LigneTableauInventaire[], 
     await db.tableauInventaire.upsert({ where: { id: "singleton" }, create: { fichierId: fichier.id, url: fichier.url }, update: { fichierId: fichier.id, url: fichier.url } });
   }
 
-  const { data: classeur } = await sheets.spreadsheets.get({ spreadsheetId: fichier.id, fields: "sheets(properties(sheetId))" });
+  const { data: classeur } = await sheets.spreadsheets.get({ spreadsheetId: fichier.id, fields: "sheets(properties(sheetId),filterViews(filterViewId,title))" });
   const sheetId = classeur.sheets?.[0]?.properties?.sheetId ?? 0;
+  // Vues posées par l'appli : refaites à chaque écriture. Celles créées à la main dans le
+  // Drive portent un autre nom et sont laissées tranquilles.
+  const anciennesVues = (classeur.sheets?.[0]?.filterViews ?? []).filter((v) => v.title?.startsWith(PREFIXE_VUE)).map((v) => v.filterViewId!);
 
-  const entete = ["N° immo.", "Désignation", "Marque / modèle", "N° de série", "Catégorie", "Acheté le", "Valeur d'achat", "Lieu", "État", "Vu le", "Factures", "Photos", "Remarques"];
-  const largeurs = [70, 230, 180, 180, 140, 90, 100, 180, 120, 90, 260, 70, 260];
+  const entete = ["N° immo.", "Désignation", "Marque / modèle", "N° de série", "Catégorie", "Acheté le", "Année", "Valeur d'achat", "Lieu", "État", "Vu le", "Factures", "Photos", "Remarques"];
+  const largeurs = [70, 230, 180, 180, 140, 90, 70, 100, 180, 120, 90, 260, 70, 260];
+  // Colonnes servant aux vues filtrées (même ordre que l'en-tête).
+  const COL = { achat: 5, valeur: 7, etat: 9, factures: 11, photos: 12 };
   const bleuLien = { red: 0.07, green: 0.33, blue: 0.8 };
 
   const rows = [
@@ -1067,6 +1073,7 @@ export async function ecrireTableauInventaire(lignes: LigneTableauInventaire[], 
       const nombre = (v: number | null, numberFormat?: { type: string; pattern: string }) =>
         v === null ? vide : { userEnteredValue: { numberValue: v }, userEnteredFormat: { ...style, ...(numberFormat ? { numberFormat } : {}) } };
       const date = (d: Date | null) => nombre(d ? Math.floor(d.getTime() / 86400000) + 25569 : null, { type: "DATE", pattern: "dd/mm/yyyy" });
+      const annee = (d: Date | null) => nombre(d ? d.getUTCFullYear() : null, { type: "NUMBER", pattern: "0" });
       const factures = l.factures.map((f) => f.texte).join("\n");
       const runs = l.factures.flatMap((f, i) => {
         const debut = l.factures.slice(0, i).reduce((s, x) => s + x.texte.length + 1, 0);
@@ -1085,6 +1092,7 @@ export async function ecrireTableauInventaire(lignes: LigneTableauInventaire[], 
           texte(l.numeroSerie),
           texte(l.categorie),
           date(l.dateAcquisition),
+          annee(l.dateAcquisition),
           nombre(l.valeurCentimes === null ? null : l.valeurCentimes / 100, { type: "CURRENCY", pattern: '#,##0.00 "€"' }),
           texte(l.lieu),
           texte(l.etat),
@@ -1117,10 +1125,34 @@ export async function ecrireTableauInventaire(lignes: LigneTableauInventaire[], 
         })),
         ...(lignes.length ? [{ autoResizeDimensions: { dimensions: { sheetId, dimension: "ROWS", startIndex: 3, endIndex: 3 + lignes.length } } }] : []),
         { setBasicFilter: { filter: { range: { sheetId, startRowIndex: 2, endRowIndex: 3 + lignes.length, startColumnIndex: 0, endColumnIndex: entete.length } } } },
+        ...anciennesVues.map((filterViewId) => ({ deleteFilterView: { filterId: filterViewId } })),
+        ...(lignes.length ? vuesFiltrees(sheetId, entete.length, lignes.length, COL).map((filter) => ({ addFilterView: { filter } })) : []),
       ],
     },
   });
   return fichier;
+}
+
+const PREFIXE_VUE = "Appli · ";
+
+// Vues filtrées prêtes à l'emploi dans le fichier du Drive (menu Données, « Vues filtrées ») :
+// chacun ouvre la sienne sans gêner les autres, et le tableau reste entier.
+function vuesFiltrees(sheetId: number, colonnes: number, nbLignes: number, COL: { achat: number; valeur: number; etat: number; factures: number; photos: number }) {
+  const range = { sheetId, startRowIndex: 2, endRowIndex: 3 + nbLignes, startColumnIndex: 0, endColumnIndex: colonnes };
+  const etats = ETATS_MATERIEL.map((e) => e.label);
+  const seulement = (...gardes: string[]) => ({ hiddenValues: etats.filter((e) => !gardes.includes(e)) });
+  const vide = { condition: { type: "BLANK" } };
+  const horsSortis = { [COL.etat]: { hiddenValues: [libelleEtat("SORTI")] } };
+  const vues = [
+    { titre: "Achats les plus récents", criteria: horsSortis, sortSpecs: [{ dimensionIndex: COL.achat, sortOrder: "DESCENDING" }] },
+    { titre: "Les plus chers", criteria: horsSortis, sortSpecs: [{ dimensionIndex: COL.valeur, sortOrder: "DESCENDING" }] },
+    { titre: "À réviser ou hors service", criteria: { [COL.etat]: seulement(libelleEtat("A_REVISER"), libelleEtat("HORS_SERVICE")) } },
+    { titre: "Biens sortis de l'inventaire", criteria: { [COL.etat]: seulement(libelleEtat("SORTI")) } },
+    { titre: "Sans photo", criteria: { ...horsSortis, [COL.photos]: vide } },
+    { titre: "Sans facture", criteria: { ...horsSortis, [COL.factures]: vide } },
+    { titre: "Sans date d'achat", criteria: { ...horsSortis, [COL.achat]: vide } },
+  ];
+  return vues.map((v) => ({ title: `${PREFIXE_VUE}${v.titre}`, range, criteria: v.criteria, sortSpecs: "sortSpecs" in v ? v.sortSpecs : undefined }));
 }
 
 // --- Mutuelle APICIL 2027 ---

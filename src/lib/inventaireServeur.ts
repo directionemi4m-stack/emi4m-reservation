@@ -43,7 +43,7 @@ export async function synchroniserTableauInventaire(): Promise<boolean> {
       const presents = lignes.filter((l) => !l.sorti);
       const jour = new Date().toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris" });
       const total = presents.reduce((s, l) => s + (l.valeurCentimes ?? 0), 0);
-      const resume = `Mis à jour par l'appli le ${jour} · ${presents.length} biens · valeur d'achat ${formaterEuros(total)}. À modifier dans l'appli : ce qui est changé ici est remplacé à la prochaine mise à jour.`;
+      const resume = `Mis à jour par l'appli le ${jour} · ${presents.length} biens · valeur d'achat ${formaterEuros(total)}. Pour filtrer : les entonnoirs de la ligne d'en-tête (type, état, année d'achat, lieu), ou le menu Données puis « Vues filtrées », où les vues « Appli » sont prêtes. À modifier dans l'appli : ce qui est changé ici est remplacé à la prochaine mise à jour.`;
       if (!(await ecrireTableauInventaire(lignes, resume))) throw new Error("Connexion au Drive indisponible.");
       if (JSON.stringify(await lignesDuTableau()) === JSON.stringify(lignes)) {
         await db.tableauInventaire.update({ where: { id: "singleton" }, data: { majLe: new Date(), echecLe: null } });
