@@ -9,6 +9,10 @@ import {
   beneficiaireVide,
   conditionEnfant,
   cotisationAyantsDroit,
+  cotisationFacultative,
+  cotisationOption,
+  euros,
+  TARIF_OPTION,
   LIBELLE_PERIODICITE,
   LIBELLE_REGIME,
   manquesVolet2,
@@ -64,6 +68,7 @@ export function Volet2Form({ initial, version, lienPdf, bloque }: { initial: Vol
   const modifie = JSON.stringify(d) !== enregistre;
   const manques = manquesVolet2(d);
   const cotisation = cotisationAyantsDroit(d);
+  const supplementOption = cotisationOption(d);
   const texte = (cle: keyof Volet2, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <input value={d[cle] as string} onChange={(e) => maj({ [cle]: e.target.value })} maxLength={80} className={champ} {...extra} />
   );
@@ -141,9 +146,8 @@ export function Volet2Form({ initial, version, lienPdf, bloque }: { initial: Vol
           )}
           {cotisation > 0 && (
             <p className="text-sm text-slate-700">
-              Cotisation pour {d.beneficiaires.length > 1 ? "ces personnes" : "cette personne"} : environ{" "}
-              <strong>{cotisation.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} € par mois</strong>, à votre charge (gratuit à partir du 3e enfant), en
-              plus de votre propre cotisation.
+              Cotisation pour {d.beneficiaires.length > 1 ? "ces personnes" : "cette personne"} : <strong>{euros(cotisation)} par mois</strong>, à votre charge
+              (gratuit à partir du 3e enfant), en plus de votre propre cotisation.
             </p>
           )}
         </fieldset>
@@ -155,14 +159,29 @@ export function Volet2Form({ initial, version, lienPdf, bloque }: { initial: Vol
             valeur={d.option}
             options={[
               { v: "NON", l: "Non, je garde la base" },
-              { v: "1", l: "Option 1" },
-              { v: "2", l: "Option 2" },
+              { v: "1", l: `Option 1 (${euros(TARIF_OPTION["1"].salarie)} par mois)` },
+              { v: "2", l: `Option 2 (${euros(TARIF_OPTION["2"].salarie)} par mois)` },
             ]}
             onChange={(option) => maj({ option })}
           />
           <p className="text-xs text-slate-500">
-            Une option s&apos;applique à vous et aux personnes couvertes. Elle est à votre charge, en plus : demandez son tarif à la direction avant de la choisir.
+            Une option améliore vos remboursements (optique, dentaire, hospitalisation). Elle est à votre charge, en plus de votre cotisation de base, et elle
+            s&apos;applique d&apos;office aux personnes que vous couvrez : comptez {euros(TARIF_OPTION["1"].enfant)} de plus par enfant et{" "}
+            {euros(TARIF_OPTION["1"].conjoint)} pour un conjoint avec l&apos;option 1, {euros(TARIF_OPTION["2"].enfant)} et{" "}
+            {euros(TARIF_OPTION["2"].conjoint)} avec l&apos;option 2. Ces tarifs sont calculés sur la grille de la branche ÉCLAT 2027 : ils restent à confirmer
+            par APICIL, demandez-nous le détail des garanties avant de choisir.
           </p>
+          {supplementOption > 0 && (
+            <p className="text-sm text-slate-700">
+              Option {d.option} : <strong>{euros(supplementOption)} par mois</strong>
+              {d.beneficiaires.length > 0 ? ", pour vous et les personnes couvertes." : "."}
+            </p>
+          )}
+          {cotisation + supplementOption > 0 && (
+            <p className="rounded-md bg-slate-50 p-2 text-sm text-brand-slate">
+              Au total, ce volet 2 ajoute <strong>{euros(cotisationFacultative(d))} par mois</strong> à votre charge, en plus de votre cotisation de base.
+            </p>
+          )}
         </fieldset>
 
         <fieldset className="flex flex-col gap-3">

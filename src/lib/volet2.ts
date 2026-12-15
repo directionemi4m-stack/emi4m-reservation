@@ -47,9 +47,17 @@ export interface Volet2 {
 
 export const MAX_BENEFICIAIRES = 8;
 export const EFFET = "2027-01-01";
-// Cotisations 2027 de l'extension ayants droit, par mois (gratuit à partir du 3e enfant).
+// Cotisations 2027 par mois. Extension ayants droit (gratuit à partir du 3e enfant) : devis
+// du courtier du 23/11/2026, qui applique la grille de la branche ÉCLAT au plafond mensuel
+// de la Sécurité sociale 2027 (4 075 €). Options : mêmes taux de branche (socle 0,97 %,
+// enfant 0,74 %, conjoint 1,14 %, option 1 et option 2 en plus), tarif indicatif tant que
+// le courtier n'a pas envoyé sa grille officielle.
 export const TARIF_ENFANT = 30.16;
 export const TARIF_CONJOINT = 46.46;
+export const TARIF_OPTION: Record<"1" | "2", { salarie: number; enfant: number; conjoint: number }> = {
+  "1": { salarie: 28.12, enfant: 11.41, conjoint: 26.08 },
+  "2": { salarie: 43.2, enfant: 19.97, conjoint: 39.94 },
+};
 
 export const LIBELLE_PERIODICITE: Record<Periodicite, string> = { MENSUEL: "Tous les mois", TRIMESTRIEL: "Tous les trimestres", SEMESTRIEL: "Tous les semestres", ANNUEL: "Une fois par an" };
 export const LIBELLE_REGIME: Record<Regime, string> = { RG: "Régime général", SSI: "Sécurité sociale des indépendants", AM: "Alsace Moselle" };
@@ -180,11 +188,29 @@ export function conditionEnfant(b: Beneficiaire): string | null {
   return null;
 }
 
+const centimes = (n: number) => Math.round(n * 100) / 100;
+
+// Enfants dont la cotisation est due (les suivants sont gratuits) et conjoint éventuel.
+const payants = (d: Volet2) => ({ enfants: Math.min(nbEnfants(d), 2), conjoints: d.beneficiaires.length - nbEnfants(d) });
+
 // Extension ayants droit, par mois, hors options.
 export function cotisationAyantsDroit(d: Volet2): number {
-  const conjoints = d.beneficiaires.length - nbEnfants(d);
-  return Math.round((Math.min(nbEnfants(d), 2) * TARIF_ENFANT + conjoints * TARIF_CONJOINT) * 100) / 100;
+  const { enfants, conjoints } = payants(d);
+  return centimes(enfants * TARIF_ENFANT + conjoints * TARIF_CONJOINT);
 }
+
+// Supplément de l'option, par mois : elle s'impose aussi aux personnes couvertes.
+export function cotisationOption(d: Volet2): number {
+  if (d.option === "NON") return 0;
+  const t = TARIF_OPTION[d.option];
+  const { enfants, conjoints } = payants(d);
+  return centimes(t.salarie + enfants * t.enfant + conjoints * t.conjoint);
+}
+
+// Tout ce que ce volet 2 ajoute, à la charge du salarié.
+export const cotisationFacultative = (d: Volet2) => centimes(cotisationAyantsDroit(d) + cotisationOption(d));
+
+export const euros = (montant: number) => `${montant.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 // Ce qui manque (ou ne va pas) avant de pouvoir signer.
 export function manquesVolet2(d: Volet2): string[] {

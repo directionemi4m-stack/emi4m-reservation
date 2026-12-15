@@ -8,6 +8,8 @@ import {
   certificatRequis,
   conditionEnfant,
   cotisationAyantsDroit,
+  cotisationFacultative,
+  cotisationOption,
   ibanValide,
   manquesVolet2,
   nirValide,
@@ -78,6 +80,15 @@ describe("volet 2 de la mutuelle", () => {
     expect(certificatRequis(complet)).toBe(false);
     expect(certificatRequis({ ...complet, beneficiaires: [enfant("A", "2010-12-31")] })).toBe(true);
     expect(cotisationAyantsDroit({ ...complet, beneficiaires: ["A", "B", "C", "D"].map((p) => enfant(p, "2012-01-01")) })).toBe(60.32);
+  });
+
+  it("chiffre l'option, qui s'impose aussi aux personnes couvertes", () => {
+    expect(cotisationOption(complet)).toBe(0);
+    expect(cotisationOption({ ...complet, option: "1", beneficiaires: [] })).toBe(28.12);
+    expect(cotisationOption({ ...complet, option: "1" })).toBe(39.53); // salarié + 1 enfant
+    const quatre = { ...complet, option: "2" as const, beneficiaires: ["A", "B", "C", "D"].map((p) => enfant(p, "2012-01-01")) };
+    expect(cotisationOption(quatre)).toBe(83.14); // 43,20 + 2 x 19,97, les 3e et 4e gratuits
+    expect(cotisationFacultative(quatre)).toBe(143.46);
   });
 
   it("ignore les champs et valeurs inconnus", () => {
