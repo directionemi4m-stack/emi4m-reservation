@@ -7,7 +7,7 @@ import { attendus, DATE_LIMITE_RETOUR, LIBELLE_CHOIX, LIBELLE_PIECE, libelleMoti
 import { BadgeStatut } from "@/components/mutuelle/BadgeStatut";
 import { DepotPiece } from "@/components/mutuelle/DepotPiece";
 import { AjoutDossier, BoutonRelance, BoutonVolet2, EnvoiFichier, FormDossier, FormRetraite, SignatureEmployeur } from "@/components/mutuelle/AdminMutuelle";
-import { annulerSignatures, basculerEtape, decouperPiece, deposerFichierEtape, deposerPieceDirection, marquerPiecesVerifiees, noterEtape, remplacerBulletin, retirerVolet2, rouvrirVolet2Salarie, supprimerPiece } from "./actions";
+import { annulerSignatures, basculerEtape, decouperPiece, deposerFichierEtape, deposerPieceDirection, marquerPiecesVerifiees, nommerPiece, noterEtape, remplacerBulletin, retirerVolet2, rouvrirVolet2Salarie, supprimerPiece } from "./actions";
 
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -167,6 +167,21 @@ export default async function AdminMutuellePage() {
                               {p.type === "AUTRE" && p.libelle ? p.libelle : p.libelle ? `${LIBELLE_PIECE[p.type]} : ${p.libelle}` : LIBELLE_PIECE[p.type]}
                             </a>
                             <span>{jour(p.deposeLe)}</span>
+                            {PIECES_NOMMEES.includes(p.type) && (
+                              <form action={nommerPiece} className="flex items-center gap-1">
+                                <input type="hidden" name="id" value={p.id} />
+                                <input
+                                  name="libelle"
+                                  defaultValue={p.libelle ?? ""}
+                                  maxLength={60}
+                                  placeholder="pour qui ?"
+                                  className="w-28 rounded border border-slate-300 px-1.5 py-0.5 text-xs"
+                                />
+                                <button type="submit" className="text-slate-500 underline hover:text-brand-slate">
+                                  nommer
+                                </button>
+                              </form>
+                            )}
                             {p.pages > 1 && PIECES_NOMMEES.includes(p.type) && (
                               <form action={decouperPiece}>
                                 <input type="hidden" name="id" value={p.id} />

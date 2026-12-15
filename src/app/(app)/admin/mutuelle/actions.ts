@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lireSignature } from "@/lib/bulletinsCham";
-import { deposerFichierMutuelle, mettreALaCorbeilleDrive } from "@/lib/drive";
-import { estChoix, estMotif, estTypePiece, PIECES_NOMMEES } from "@/lib/mutuelle";
+import { deposerFichierMutuelle, mettreALaCorbeilleDrive, renommerFichierDrive } from "@/lib/drive";
+import { estChoix, estMotif, estTypePiece, nomFichierPiece, PIECES_NOMMEES } from "@/lib/mutuelle";
 import { archiverDocument, enregistrerPiece, relancerSalarie } from "@/lib/mutuelleServeur";
 import { decouperParPage } from "@/lib/pdfPages";
 import { scanEnPdf } from "@/lib/scanEnPdf";
@@ -119,6 +119,21 @@ export async function deposerPieceDirection(_e: EtatAction, fd: FormData): Promi
   await enregistrerPiece({ dossierId, type, libelle, pdf, deposeParId: session.user.impersonation?.direction.id ?? session.user.id });
   rafraichir();
   return { succes: true, message: "Document ajouté au dossier." };
+}
+
+// Pour qui est cette pièce : le prénom suit dans le nom du fichier, ici et dans le Drive.
+export async function nommerPiece(fd: FormData) {
+  if (!(await direction())) return;
+  const p = await db.pieceMutuelle.findUnique({
+    where: { id: String(fd.get("id") ?? "") },
+    select: { id: true, type: true, driveFileId: true, dossier: { select: { nom: true, prenom: true } } },
+  });
+  if (!p || !PIECES_NOMMEES.includes(p.type)) return;
+  const libelle = texte(fd, "libelle", 60);
+  const nomFichier = nomFichierPiece(p.dossier, p.type, "pdf", libelle);
+  await db.pieceMutuelle.update({ where: { id: p.id }, data: { libelle: libelle || null, nomFichier } });
+  if (p.driveFileId) await renommerFichierDrive(p.driveFileId, nomFichier).catch(() => {});
+  rafraichir();
 }
 
 // Un fichier qui réunit les attestations de plusieurs personnes : une pièce par page, pour
