@@ -505,6 +505,23 @@ function CarteArticle({
 }
 
 type Filtre = "tous" | "sans_photo" | "sans_facture" | "sans_serie" | "non_verifie" | "a_reviser";
+type Tri = "defaut" | "recent" | "ancien" | "cher" | "nom";
+
+const TRIS: { cle: Tri; label: string }[] = [
+  { cle: "defaut", label: "N° d'inventaire" },
+  { cle: "recent", label: "Achat le plus récent" },
+  { cle: "ancien", label: "Achat le plus ancien" },
+  { cle: "cher", label: "Valeur d'achat" },
+  { cle: "nom", label: "Désignation (A-Z)" },
+];
+
+// Tri de la liste : les biens sans date ou sans valeur passent à la fin.
+function comparer(tri: Tri, a: ArticleVue, b: ArticleVue): number {
+  if (tri === "nom") return a.designation.localeCompare(b.designation, "fr");
+  if (tri === "cher") return (b.valeurCentimes ?? -1) - (a.valeurCentimes ?? -1);
+  if (!a.dateAcquisition || !b.dateAcquisition) return Number(!a.dateAcquisition) - Number(!b.dateAcquisition);
+  return tri === "recent" ? b.dateAcquisition.localeCompare(a.dateAcquisition) : a.dateAcquisition.localeCompare(b.dateAcquisition);
+}
 
 export function ListeInventaire({
   articles,
@@ -520,11 +537,16 @@ export function ListeInventaire({
   const [recherche, setRecherche] = useState("");
   const [categorie, setCategorie] = useState("");
   const [lieu, setLieu] = useState("");
+  const [annee, setAnnee] = useState("");
+  const [etat, setEtat] = useState("");
+  const [tri, setTri] = useState<Tri>("defaut");
   const [filtre, setFiltre] = useState<Filtre>("tous");
   const [sortis, setSortis] = useState(false);
   const [ajout, setAjout] = useState(false);
 
-  const actifs = articles.filter((a) => sortis || a.etat !== "SORTI");
+  // Années d'achat présentes dans l'inventaire, la plus récente en premier.
+  const annees = useMemo(() => [...new Set(articles.map((a) => a.dateAcquisition?.slice(0, 4)).filter(Boolean))].sort().reverse() as string[], [articles]);
+  const actifs = articles.filter((a) => sortis || etat === "SORTI" || a.etat !== "SORTI");
   const tests: Record<Filtre, (a: ArticleVue) => boolean> = {
     tous: () => true,
     sans_photo: (a) => a.photos.length === 0,
@@ -536,18 +558,21 @@ export function ListeInventaire({
 
   const visibles = useMemo(() => {
     const q = recherche.trim().toLowerCase();
-    return actifs.filter(
+    const liste = actifs.filter(
       (a) =>
         tests[filtre](a) &&
         (!categorie || a.categorie === categorie) &&
         (!lieu || a.lieuId === lieu) &&
+        (!etat || a.etat === etat) &&
+        (!annee || (annee === "SANS" ? !a.dateAcquisition : a.dateAcquisition?.startsWith(annee))) &&
         (!q ||
           [a.designation, a.marqueModele, a.numeroSerie, a.localisation, a.numeroImmo?.toString()]
             .filter(Boolean)
             .some((t) => t!.toLowerCase().includes(q)))
     );
+    return tri === "defaut" ? liste : [...liste].sort((a, b) => comparer(tri, a, b));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tests ne dépend que de debutAnneeScolaire
-  }, [actifs, recherche, categorie, lieu, filtre, debutAnneeScolaire]);
+  }, [actifs, recherche, categorie, lieu, etat, annee, tri, filtre, debutAnneeScolaire]);
 
   const valeur = visibles.reduce((s, a) => s + (a.valeurCentimes ?? 0), 0);
   const filtres: { cle: Filtre; label: string }[] = [
@@ -575,27 +600,51 @@ export function ListeInventaire({
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
-        <input
-          type="search"
-          value={recherche}
-          onChange={(e) => setRecherche(e.target.value)}
-          placeholder="Rechercher (désignation, marque, n° de série, n° immo.)"
-          className={`${champClass} py-1.5`}
-        />
-        <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={`${champClass} py-1.5`}>
-          <option value="">Toutes catégories</option>
+      <input
+        type="search"
+        value={recherche}
+        onChange={(e) => setRecherche(e.target.value)}
+        placeholder="Rechercher (désignation, marque, n° de série, n° immo.)"
+        className={`${champClass} py-1.5`}
+      />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={`${champClass} py-1.5`} aria-label="Type de matériel">
+          <option value="">Tous les types</option>
           {CATEGORIES_INVENTAIRE.map((c) => (
             <option key={c.valeur} value={c.valeur}>
               {c.label}
             </option>
           ))}
         </select>
-        <select value={lieu} onChange={(e) => setLieu(e.target.value)} className={`${champClass} py-1.5`}>
-          <option value="">Tous lieux</option>
+        <select value={lieu} onChange={(e) => setLieu(e.target.value)} className={`${champClass} py-1.5`} aria-label="Commune">
+          <option value="">Tous les lieux</option>
           {lieux.map((l) => (
             <option key={l.id} value={l.id}>
               {l.nom}
+            </option>
+          ))}
+        </select>
+        <select value={etat} onChange={(e) => setEtat(e.target.value)} className={`${champClass} py-1.5`} aria-label="État du matériel">
+          <option value="">Tous les états</option>
+          {ETATS_MATERIEL.map((e) => (
+            <option key={e.valeur} value={e.valeur}>
+              {e.label}
+            </option>
+          ))}
+        </select>
+        <select value={annee} onChange={(e) => setAnnee(e.target.value)} className={`${champClass} py-1.5`} aria-label="Année d'achat">
+          <option value="">Toutes les années d&apos;achat</option>
+          {annees.map((a) => (
+            <option key={a} value={a}>
+              Acheté en {a}
+            </option>
+          ))}
+          <option value="SANS">Sans date d&apos;achat</option>
+        </select>
+        <select value={tri} onChange={(e) => setTri(e.target.value as Tri)} className={`${champClass} py-1.5`} aria-label="Trier par">
+          {TRIS.map((t) => (
+            <option key={t.cle} value={t.cle}>
+              Trier : {t.label}
             </option>
           ))}
         </select>
@@ -604,6 +653,24 @@ export function ListeInventaire({
         <span>
           {visibles.length} bien{visibles.length > 1 ? "s" : ""} · valeur d&apos;achat {formaterEuros(valeur)}
           {categorie && ` · ${libelleCategorie(categorie)}`}
+          {etat && ` · ${libelleEtat(etat)}`}
+          {annee && (annee === "SANS" ? " · sans date d'achat" : ` · achetés en ${annee}`)}
+          {(categorie || etat || annee || lieu || recherche || filtre !== "tous") && (
+            <button
+              type="button"
+              onClick={() => {
+                setCategorie("");
+                setEtat("");
+                setAnnee("");
+                setLieu("");
+                setRecherche("");
+                setFiltre("tous");
+              }}
+              className="ml-2 underline hover:text-brand-slate"
+            >
+              Tout afficher
+            </button>
+          )}
         </span>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={sortis} onChange={(e) => setSortis(e.target.checked)} className="accent-brand-accent" />
