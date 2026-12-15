@@ -21,7 +21,7 @@ export function chargerDossier(id: string) {
     include: {
       user: { select: { id: true, prenom: true, email: true, actif: true } },
       pieces: { select: { id: true, type: true, libelle: true, nomFichier: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
-      volet2: { select: { signeLe: true, certificatScolarite: true, ayantsDroit: true } },
+      volet2: { select: { signeLe: true, nbACouvrir: true, nbCertificats: true, piecesVerifiees: true } },
     },
   });
 }
@@ -176,7 +176,7 @@ export async function archiveCourtier(): Promise<{ zip: Uint8Array; nomFichier: 
   const dossiers = await db.dossierMutuelle.findMany({
     where: { categorie: "SALARIE", choix: { not: "DISPENSE" } },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
-    select: { id: true, nom: true, prenom: true, salarieSigneLe: true, employeurSigneLe: true, pieces: { where: { type: { not: "JUSTIFICATIF_DISPENSE" } } }, volet2: { select: { signeLe: true, certificatScolarite: true, ayantsDroit: true } } },
+    select: { id: true, nom: true, prenom: true, salarieSigneLe: true, employeurSigneLe: true, pieces: { where: { type: { not: "JUSTIFICATIF_DISPENSE" } } }, volet2: { select: { signeLe: true, nbACouvrir: true, nbCertificats: true, piecesVerifiees: true } } },
   });
   for (const d of dossiers) {
     const dossier = `02_Salaries/${nomDossierSalarie(d)}`;
@@ -191,8 +191,8 @@ export async function archiveCourtier(): Promise<{ zip: Uint8Array; nomFichier: 
       if (!d.pieces.some((p) => p.type === "VOLET_2")) manque.push("volet 2 (ayants droit) non signé");
       const avecVolet2: TypePiece[] = [
         "PIECE_IDENTITE",
-        ...(d.volet2.ayantsDroit ? (["ATTESTATION_AYANT_DROIT"] as const) : []),
-        ...(d.volet2.certificatScolarite ? (["CERTIFICAT_SCOLARITE"] as const) : []),
+        ...(d.volet2.nbACouvrir > 0 ? (["ATTESTATION_AYANT_DROIT"] as const) : []),
+        ...(d.volet2.nbCertificats > 0 ? (["CERTIFICAT_SCOLARITE"] as const) : []),
       ];
       for (const type of avecVolet2) if (!d.pieces.some((p) => p.type === type)) manque.push(LIBELLE_PIECE[type]);
     }

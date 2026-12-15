@@ -174,7 +174,9 @@ export function ageALEffet(dateNaissance: string): number | null {
 
 export const nbEnfants = (d: Volet2) => d.beneficiaires.filter((b) => b.lien === "ENFANT").length;
 
-export const certificatRequis = (d: Volet2) => d.beneficiaires.some((b) => b.lien === "ENFANT" && (ageALEffet(b.dateNaissance) ?? 0) >= 16);
+export const estEnfantAvecCertificat = (b: Beneficiaire) => b.lien === "ENFANT" && (ageALEffet(b.dateNaissance) ?? 0) >= 16;
+export const nbCertificats = (d: Volet2) => d.beneficiaires.filter(estEnfantAvecCertificat).length;
+export const certificatRequis = (d: Volet2) => nbCertificats(d) > 0;
 
 // Condition à remplir, d'après l'âge de l'enfant (conditions générales, mail du courtier du 11/12/2026).
 export function conditionEnfant(b: Beneficiaire): string | null {

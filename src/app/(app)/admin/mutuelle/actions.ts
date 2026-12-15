@@ -119,6 +119,16 @@ export async function deposerPieceDirection(_e: EtatAction, fd: FormData): Promi
   return { succes: true, message: "Document ajouté au dossier." };
 }
 
+// Une attestation ou un certificat peut couvrir plusieurs personnes en un seul fichier : la
+// direction le confirme ici, après avoir ouvert les pièces.
+export async function marquerPiecesVerifiees(fd: FormData) {
+  if (!(await direction())) return;
+  const dossierId = String(fd.get("id") ?? "");
+  const verifiees = fd.get("verifiees") === "1";
+  await db.volet2Mutuelle.update({ where: { dossierId }, data: { piecesVerifiees: verifiees } }).catch(() => undefined);
+  rafraichir();
+}
+
 export async function supprimerPiece(fd: FormData) {
   if (!(await direction())) return;
   const p = await db.pieceMutuelle.findUnique({ where: { id: String(fd.get("id") ?? "") }, select: { id: true, driveFileId: true } });

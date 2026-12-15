@@ -5,14 +5,14 @@ import { envoyerMailVolet2 } from "@/lib/mail";
 import { nomFichierPiece } from "@/lib/mutuelle";
 import { enregistrerPiece } from "@/lib/mutuelleServeur";
 import { envoyerPush } from "@/lib/push";
-import { certificatRequis, normaliserVolet2, volet2Vide, type Volet2 } from "@/lib/volet2";
+import { nbCertificats, normaliserVolet2, volet2Vide, type Volet2 } from "@/lib/volet2";
 import { genererVolet2 } from "@/lib/volet2Pdf";
 
 // Volet 2 de la mutuelle côté serveur. Les données (n° de sécu des enfants, IBAN) ne sont
 // jamais en clair dans la base.
 export const lireDonnees = (donnees: string | null): Volet2 => (donnees ? normaliserVolet2(JSON.parse(dechiffrerCode(donnees))) : volet2Vide());
 
-export const colonnesDonnees = (d: Volet2) => ({ donnees: chiffrerCode(JSON.stringify(d)), certificatScolarite: certificatRequis(d), ayantsDroit: d.beneficiaires.length > 0 });
+export const colonnesDonnees = (d: Volet2) => ({ donnees: chiffrerCode(JSON.stringify(d)), nbACouvrir: d.beneficiaires.length, nbCertificats: nbCertificats(d) });
 
 // Le volet 2 d'un dossier dans son état du moment, signé ou non.
 export async function documentVolet2(dossierId: string): Promise<{ pdf: Uint8Array; nomFichier: string } | null> {

@@ -113,16 +113,16 @@ describe("volet 2 de la mutuelle", () => {
       pieces: ["RIB", "ATTESTATION_AMELI"],
     };
     expect(statut(d)).toBe("COMPLET");
-    const avec: EtatDossier = { ...d, volet2: { signeLe: null, certificatScolarite: true, ayantsDroit: true } };
+    const avec: EtatDossier = { ...d, volet2: { signeLe: null, nbACouvrir: 1, nbCertificats: 1, piecesVerifiees: false } };
     expect(statut(avec)).toBe("ATTENTE_PIECES");
     expect(
       attendus(avec)
         .filter((a) => !a.fait)
         .map((a) => a.cle)
     ).toEqual(["volet2", "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE"]);
-    expect(statut({ ...avec, volet2: { signeLe: le, certificatScolarite: false, ayantsDroit: true }, pieces: [...d.pieces, "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT"] })).toBe("COMPLET");
+    expect(statut({ ...avec, volet2: { signeLe: le, nbACouvrir: 1, nbCertificats: 0, piecesVerifiees: false }, pieces: [...d.pieces, "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT"] })).toBe("COMPLET");
     // Option facultative seule : la pièce d'identité suffit, rien à justifier pour des ayants droit.
-    const option: EtatDossier = { ...d, volet2: { signeLe: le, certificatScolarite: false, ayantsDroit: false }, pieces: [...d.pieces, "VOLET_2", "PIECE_IDENTITE"] };
+    const option: EtatDossier = { ...d, volet2: { signeLe: le, nbACouvrir: 0, nbCertificats: 0, piecesVerifiees: false }, pieces: [...d.pieces, "VOLET_2", "PIECE_IDENTITE"] };
     expect(
       attendus(option)
         .filter((a) => !a.fait)
@@ -131,6 +131,37 @@ describe("volet 2 de la mutuelle", () => {
     expect(statut(option)).toBe("COMPLET");
     expect(delaiRetour(le)).toMatch(/11 décembre/);
     expect(delaiRetour(new Date("2026-12-13T10:00:00Z"))).toBe("dès que possible");
+  });
+
+  it("réclame une pièce par personne, sauf si la direction a vérifié les dépôts", () => {
+    const le = new Date("2026-12-15T10:00:00Z");
+    // 4 personnes à couvrir dont 3 enfants de 16 ans et plus : 4 attestations, 3 certificats.
+    const base: EtatDossier = {
+      categorie: "SALARIE",
+      choix: "AFFILIATION",
+      aBulletin: true,
+      salarieSigneLe: le,
+      employeurSigneLe: le,
+      envoyeApicilLe: null,
+      pieces: ["RIB", "ATTESTATION_AMELI", "VOLET_2", "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", "ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE"],
+      volet2: { signeLe: le, nbACouvrir: 4, nbCertificats: 3, piecesVerifiees: false },
+    };
+    const manque = (d: EtatDossier) =>
+      attendus(d)
+        .filter((a) => !a.fait)
+        .map((a) => a.cle);
+    expect(manque(base)).toEqual(["ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE"]);
+    expect(statut(base)).toBe("ATTENTE_PIECES");
+    expect(attendus(base).find((a) => a.cle === "CERTIFICAT_SCOLARITE")?.libelle).toContain("3 attendues, 1 déposée");
+    // Un seul fichier peut couvrir plusieurs personnes : la direction le confirme.
+    const verifie = { ...base, volet2: { ...base.volet2!, piecesVerifiees: true } };
+    expect(manque(verifie)).toEqual([]);
+    expect(statut(verifie)).toBe("COMPLET");
+    // Sans aucun dépôt, la confirmation ne suffit pas.
+    expect(manque({ ...verifie, pieces: ["RIB", "ATTESTATION_AMELI", "VOLET_2", "PIECE_IDENTITE"] })).toEqual([
+      "ATTESTATION_AYANT_DROIT",
+      "CERTIFICAT_SCOLARITE",
+    ]);
   });
 
   it("remplit le formulaire APICIL, avec une feuille en plus au-delà de 3 enfants", async () => {

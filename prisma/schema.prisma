@@ -2246,8 +2246,9 @@ model Volet2Mutuelle {
   dossierId           String          @unique
   dossier             DossierMutuelle @relation(fields: [dossierId], references: [id], onDelete: Cascade)
   donnees             String? // JSON chiffré (type Volet2 de src/lib/volet2.ts)
-  certificatScolarite Boolean         @default(false) // un enfant de 16 ans ou plus à couvrir
-  ayantsDroit         Boolean         @default(true) // au moins une personne à couvrir (sinon, option seule)
+  nbACouvrir          Int             @default(0) // personnes à couvrir (0 = option facultative seule)
+  nbCertificats       Int             @default(0) // enfants de 16 ans ou plus, dont le certificat de scolarité est à joindre
+  piecesVerifiees     Boolean         @default(false) // la direction a vérifié que chaque personne a bien sa pièce (un seul fichier peut en couvrir plusieurs)
   signature           Bytes?
   signeLe             DateTime?
   pieceId             String?

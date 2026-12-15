@@ -29,7 +29,7 @@ export default async function MaMutuellePage() {
       employeurSigneLe: true,
       envoyeApicilLe: true,
       pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, deposeParId: true }, orderBy: { deposeLe: "asc" } },
-      volet2: { select: { donnees: true, signeLe: true, certificatScolarite: true, ayantsDroit: true, pieceId: true, majLe: true } },
+      volet2: { select: { donnees: true, signeLe: true, nbACouvrir: true, nbCertificats: true, piecesVerifiees: true, pieceId: true, majLe: true } },
     },
   });
 
@@ -63,8 +63,8 @@ export default async function MaMutuellePage() {
     : volet2
       ? [
           "PIECE_IDENTITE",
-          ...((volet2.ayantsDroit ? ["ATTESTATION_AYANT_DROIT"] : []) as TypePiece[]),
-          ...((volet2.certificatScolarite ? ["CERTIFICAT_SCOLARITE"] : []) as TypePiece[]),
+          ...((volet2.nbACouvrir > 0 ? ["ATTESTATION_AYANT_DROIT"] : []) as TypePiece[]),
+          ...((volet2.nbCertificats > 0 ? ["CERTIFICAT_SCOLARITE"] : []) as TypePiece[]),
           "RIB",
           "ATTESTATION_AMELI",
           "VOLET_2",
@@ -185,7 +185,7 @@ export default async function MaMutuellePage() {
           <p className="text-xs text-slate-500">
             {dispense
               ? "Joignez l'attestation de votre mutuelle ou de l'autre employeur (nature de la couverture, date de fin s'il y en a une)."
-              : volet2?.ayantsDroit
+              : volet2 && volet2.nbACouvrir > 0
                 ? "Avec le volet 2, joignez votre pièce d'identité, l'attestation de droits ameli de chaque personne à couvrir et, pour un enfant de 16 ans ou plus, son certificat de scolarité ou de formation. Si votre conjoint porte un autre nom que vous, ajoutez un justificatif (livret de famille, PACS ou attestation de vie commune)."
                 : volet2
                   ? "Avec le volet 2, joignez une copie de votre pièce d'identité, recto et verso : elle est demandée avec le mandat de prélèvement."

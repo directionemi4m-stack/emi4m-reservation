@@ -94,7 +94,7 @@ export interface EtatDossier {
   employeurSigneLe: Date | null;
   envoyeApicilLe: Date | null;
   pieces: TypePiece[];
-  volet2?: { signeLe: Date | null; certificatScolarite: boolean; ayantsDroit: boolean } | null; // demandé par la direction
+  volet2?: { signeLe: Date | null; nbACouvrir: number; nbCertificats: number; piecesVerifiees: boolean } | null; // demandé par la direction
 }
 
 // Signé dans l'appli, ou imprimé, signé à la main et redéposé.
@@ -116,7 +116,7 @@ export function etatDossier(d: {
   employeurSigneLe: Date | null;
   envoyeApicilLe: Date | null;
   pieces: { type: TypePiece }[];
-  volet2?: { signeLe: Date | null; certificatScolarite: boolean; ayantsDroit: boolean } | null;
+  volet2?: { signeLe: Date | null; nbACouvrir: number; nbCertificats: number; piecesVerifiees: boolean } | null;
 }): EtatDossier {
   return {
     categorie: d.categorie,
@@ -136,6 +136,17 @@ export function etatDossier(d: {
 export function attendus(d: EtatDossier): Attendu[] {
   if (d.categorie === "RETRAITE") return [];
   const a = (type: TypePiece): Attendu => ({ cle: type, libelle: LIBELLE_PIECE[type], fait: d.pieces.includes(type), type });
+  // Une pièce par personne à couvrir. Un seul fichier peut en contenir plusieurs : la
+  // direction le confirme alors d'un bouton (piecesVerifiees), sinon on compte les dépôts.
+  const parPersonne = (type: TypePiece, requis: number): Attendu => {
+    const deposees = d.pieces.filter((p) => p === type).length;
+    return {
+      cle: type,
+      libelle: requis > 1 ? `${LIBELLE_PIECE[type]} : ${requis} attendues, ${deposees} déposée${deposees > 1 ? "s" : ""}` : LIBELLE_PIECE[type],
+      fait: deposees >= requis || (deposees > 0 && !!d.volet2?.piecesVerifiees),
+      type,
+    };
+  };
   if (d.choix === "DISPENSE") {
     return [
       { cle: "motif", libelle: "Motif de dispense choisi", fait: !!d.motifDispense || d.pieces.includes("DOCUMENT_SIGNE") },
@@ -152,8 +163,8 @@ export function attendus(d: EtatDossier): Attendu[] {
           { cle: "volet2", libelle: "Volet 2 (ayants droit, options) complété et signé", fait: !!d.volet2.signeLe || d.pieces.includes("VOLET_2") },
           a("PIECE_IDENTITE"),
           // Sans personne à couvrir (option facultative seule), rien à justifier de plus.
-          ...(d.volet2.ayantsDroit ? [a("ATTESTATION_AYANT_DROIT")] : []),
-          ...(d.volet2.certificatScolarite ? [a("CERTIFICAT_SCOLARITE")] : []),
+          ...(d.volet2.nbACouvrir > 0 ? [parPersonne("ATTESTATION_AYANT_DROIT", d.volet2.nbACouvrir)] : []),
+          ...(d.volet2.nbCertificats > 0 ? [parPersonne("CERTIFICAT_SCOLARITE", d.volet2.nbCertificats)] : []),
         ]
       : []),
     { cle: "employeur", libelle: "Signature de l'employeur sur le bulletin", fait: !!d.employeurSigneLe },

@@ -7,7 +7,7 @@ import { attendus, DATE_LIMITE_RETOUR, LIBELLE_CHOIX, LIBELLE_PIECE, libelleMoti
 import { BadgeStatut } from "@/components/mutuelle/BadgeStatut";
 import { DepotPiece } from "@/components/mutuelle/DepotPiece";
 import { AjoutDossier, BoutonRelance, BoutonVolet2, EnvoiFichier, FormDossier, FormRetraite, SignatureEmployeur } from "@/components/mutuelle/AdminMutuelle";
-import { annulerSignatures, basculerEtape, deposerFichierEtape, deposerPieceDirection, noterEtape, remplacerBulletin, retirerVolet2, rouvrirVolet2Salarie, supprimerPiece } from "./actions";
+import { annulerSignatures, basculerEtape, deposerFichierEtape, deposerPieceDirection, marquerPiecesVerifiees, noterEtape, remplacerBulletin, retirerVolet2, rouvrirVolet2Salarie, supprimerPiece } from "./actions";
 
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -35,7 +35,7 @@ export default async function AdminMutuellePage() {
         informeLe: true,
         documentUrl: true,
         user: { select: { actif: true } },
-        volet2: { select: { signeLe: true, certificatScolarite: true, ayantsDroit: true, demandeLe: true } },
+        volet2: { select: { signeLe: true, nbACouvrir: true, nbCertificats: true, piecesVerifiees: true, demandeLe: true } },
         pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
       },
     }),
@@ -184,6 +184,21 @@ export default async function AdminMutuellePage() {
                             Volet 2
                           </a>
                           <span>{d.volet2.signeLe ? `signé le ${jour(d.volet2.signeLe)}` : `demandé le ${jour(d.volet2.demandeLe)}, pas encore signé`}</span>
+                          {d.volet2.nbACouvrir > 0 && (
+                            <span>
+                              {d.volet2.nbACouvrir} personne{d.volet2.nbACouvrir > 1 ? "s" : ""} à couvrir
+                              {d.volet2.nbCertificats > 0 && `, dont ${d.volet2.nbCertificats} avec certificat de scolarité`}
+                            </span>
+                          )}
+                          {d.volet2.nbACouvrir > 1 && (
+                            <form action={marquerPiecesVerifiees}>
+                              <input type="hidden" name="id" value={d.id} />
+                              <input type="hidden" name="verifiees" value={d.volet2.piecesVerifiees ? "0" : "1"} />
+                              <button type="submit" className={d.volet2.piecesVerifiees ? "text-status-dispo underline" : "text-slate-400 underline hover:text-brand-slate"}>
+                                {d.volet2.piecesVerifiees ? "pièces vérifiées, chacun a la sienne" : "un fichier couvre plusieurs personnes : marquer vérifié"}
+                              </button>
+                            </form>
+                          )}
                           <form action={d.volet2.signeLe ? rouvrirVolet2Salarie : retirerVolet2}>
                             <input type="hidden" name="id" value={d.id} />
                             <button type="submit" className="text-slate-400 underline hover:text-status-occupee">

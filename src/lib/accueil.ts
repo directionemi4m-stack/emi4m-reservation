@@ -197,7 +197,7 @@ export async function etatsAccueil(userId: string, estAdmin: boolean): Promise<R
     employeurSigneLe: true,
     envoyeApicilLe: true,
     pieces: { select: { type: true } },
-    volet2: { select: { signeLe: true, certificatScolarite: true, ayantsDroit: true } },
+    volet2: { select: { signeLe: true, nbACouvrir: true, nbCertificats: true, piecesVerifiees: true } },
   } as const;
   const [monDossierMutuelle, dossiersMutuelle] = await Promise.all([
     db.dossierMutuelle.findUnique({ where: { userId }, select: champsMutuelle }),
