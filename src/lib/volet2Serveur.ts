@@ -12,7 +12,7 @@ import { genererVolet2 } from "@/lib/volet2Pdf";
 // jamais en clair dans la base.
 export const lireDonnees = (donnees: string | null): Volet2 => (donnees ? normaliserVolet2(JSON.parse(dechiffrerCode(donnees))) : volet2Vide());
 
-export const colonnesDonnees = (d: Volet2) => ({ donnees: chiffrerCode(JSON.stringify(d)), certificatScolarite: certificatRequis(d) });
+export const colonnesDonnees = (d: Volet2) => ({ donnees: chiffrerCode(JSON.stringify(d)), certificatScolarite: certificatRequis(d), ayantsDroit: d.beneficiaires.length > 0 });
 
 // Le volet 2 d'un dossier dans son état du moment, signé ou non.
 export async function documentVolet2(dossierId: string): Promise<{ pdf: Uint8Array; nomFichier: string } | null> {

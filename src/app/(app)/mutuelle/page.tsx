@@ -29,7 +29,7 @@ export default async function MaMutuellePage() {
       employeurSigneLe: true,
       envoyeApicilLe: true,
       pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, deposeParId: true }, orderBy: { deposeLe: "asc" } },
-      volet2: { select: { donnees: true, signeLe: true, certificatScolarite: true, pieceId: true, majLe: true } },
+      volet2: { select: { donnees: true, signeLe: true, certificatScolarite: true, ayantsDroit: true, pieceId: true, majLe: true } },
     },
   });
 
@@ -61,7 +61,15 @@ export default async function MaMutuellePage() {
   const types: TypePiece[] = dispense
     ? ["JUSTIFICATIF_DISPENSE", "AUTRE"]
     : volet2
-      ? ["PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE", "RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"]
+      ? [
+          "PIECE_IDENTITE",
+          ...((volet2.ayantsDroit ? ["ATTESTATION_AYANT_DROIT"] : []) as TypePiece[]),
+          ...((volet2.certificatScolarite ? ["CERTIFICAT_SCOLARITE"] : []) as TypePiece[]),
+          "RIB",
+          "ATTESTATION_AMELI",
+          "VOLET_2",
+          "AUTRE",
+        ]
       : ["RIB", "ATTESTATION_AMELI", "VOLET_2", "AUTRE"];
   const bloque = !!session!.user.impersonation;
   const peutSigner = d.choix !== "A_DECIDER" && (dispense ? !!d.motifDispense : !!d.bulletinNomFichier);
@@ -177,8 +185,10 @@ export default async function MaMutuellePage() {
           <p className="text-xs text-slate-500">
             {dispense
               ? "Joignez l'attestation de votre mutuelle ou de l'autre employeur (nature de la couverture, date de fin s'il y en a une)."
-              : volet2
+              : volet2?.ayantsDroit
                 ? "Avec le volet 2, joignez votre pièce d'identité, l'attestation de droits ameli de chaque personne à couvrir et, pour un enfant de 16 ans ou plus, son certificat de scolarité ou de formation. Si votre conjoint porte un autre nom que vous, ajoutez un justificatif (livret de famille, PACS ou attestation de vie commune)."
+                : volet2
+                  ? "Avec le volet 2, joignez une copie de votre pièce d'identité, recto et verso : elle est demandée avec le mandat de prélèvement."
                 : "Joignez votre RIB et votre attestation de droits ameli (ameli.fr, rubrique Mes attestations). Pour couvrir votre conjoint ou vos enfants, ou prendre une option, demandez le volet 2 à la direction."}{" "}
             Vous pouvez photographier le document : la page est repérée et redressée automatiquement.
           </p>

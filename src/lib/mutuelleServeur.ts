@@ -21,7 +21,7 @@ export function chargerDossier(id: string) {
     include: {
       user: { select: { id: true, prenom: true, email: true, actif: true } },
       pieces: { select: { id: true, type: true, libelle: true, nomFichier: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
-      volet2: { select: { signeLe: true, certificatScolarite: true } },
+      volet2: { select: { signeLe: true, certificatScolarite: true, ayantsDroit: true } },
     },
   });
 }
@@ -176,7 +176,7 @@ export async function archiveCourtier(): Promise<{ zip: Uint8Array; nomFichier: 
   const dossiers = await db.dossierMutuelle.findMany({
     where: { categorie: "SALARIE", choix: { not: "DISPENSE" } },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
-    select: { id: true, nom: true, prenom: true, salarieSigneLe: true, employeurSigneLe: true, pieces: { where: { type: { not: "JUSTIFICATIF_DISPENSE" } } }, volet2: { select: { signeLe: true, certificatScolarite: true } } },
+    select: { id: true, nom: true, prenom: true, salarieSigneLe: true, employeurSigneLe: true, pieces: { where: { type: { not: "JUSTIFICATIF_DISPENSE" } } }, volet2: { select: { signeLe: true, certificatScolarite: true, ayantsDroit: true } } },
   });
   for (const d of dossiers) {
     const dossier = `02_Salaries/${nomDossierSalarie(d)}`;
@@ -189,7 +189,11 @@ export async function archiveCourtier(): Promise<{ zip: Uint8Array; nomFichier: 
     for (const type of ["RIB", "ATTESTATION_AMELI"] as const) if (!d.pieces.some((p) => p.type === type)) manque.push(LIBELLE_PIECE[type]);
     if (d.volet2) {
       if (!d.pieces.some((p) => p.type === "VOLET_2")) manque.push("volet 2 (ayants droit) non signé");
-      const avecVolet2: TypePiece[] = ["PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", ...(d.volet2.certificatScolarite ? (["CERTIFICAT_SCOLARITE"] as const) : [])];
+      const avecVolet2: TypePiece[] = [
+        "PIECE_IDENTITE",
+        ...(d.volet2.ayantsDroit ? (["ATTESTATION_AYANT_DROIT"] as const) : []),
+        ...(d.volet2.certificatScolarite ? (["CERTIFICAT_SCOLARITE"] as const) : []),
+      ];
       for (const type of avecVolet2) if (!d.pieces.some((p) => p.type === type)) manque.push(LIBELLE_PIECE[type]);
     }
     for (const p of d.pieces.filter((x) => x.type !== "DOCUMENT_SIGNE")) fichiers.push({ chemin: `${dossier}/${p.nomFichier}`, contenu: p.contenu });

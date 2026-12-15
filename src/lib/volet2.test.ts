@@ -113,14 +113,22 @@ describe("volet 2 de la mutuelle", () => {
       pieces: ["RIB", "ATTESTATION_AMELI"],
     };
     expect(statut(d)).toBe("COMPLET");
-    const avec: EtatDossier = { ...d, volet2: { signeLe: null, certificatScolarite: true } };
+    const avec: EtatDossier = { ...d, volet2: { signeLe: null, certificatScolarite: true, ayantsDroit: true } };
     expect(statut(avec)).toBe("ATTENTE_PIECES");
     expect(
       attendus(avec)
         .filter((a) => !a.fait)
         .map((a) => a.cle)
     ).toEqual(["volet2", "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT", "CERTIFICAT_SCOLARITE"]);
-    expect(statut({ ...avec, volet2: { signeLe: le, certificatScolarite: false }, pieces: [...d.pieces, "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT"] })).toBe("COMPLET");
+    expect(statut({ ...avec, volet2: { signeLe: le, certificatScolarite: false, ayantsDroit: true }, pieces: [...d.pieces, "PIECE_IDENTITE", "ATTESTATION_AYANT_DROIT"] })).toBe("COMPLET");
+    // Option facultative seule : la pièce d'identité suffit, rien à justifier pour des ayants droit.
+    const option: EtatDossier = { ...d, volet2: { signeLe: le, certificatScolarite: false, ayantsDroit: false }, pieces: [...d.pieces, "VOLET_2", "PIECE_IDENTITE"] };
+    expect(
+      attendus(option)
+        .filter((a) => !a.fait)
+        .map((a) => a.cle)
+    ).toEqual([]);
+    expect(statut(option)).toBe("COMPLET");
     expect(delaiRetour(le)).toMatch(/11 décembre/);
     expect(delaiRetour(new Date("2026-12-13T10:00:00Z"))).toBe("dès que possible");
   });

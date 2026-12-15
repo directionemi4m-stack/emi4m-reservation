@@ -94,7 +94,7 @@ export interface EtatDossier {
   employeurSigneLe: Date | null;
   envoyeApicilLe: Date | null;
   pieces: TypePiece[];
-  volet2?: { signeLe: Date | null; certificatScolarite: boolean } | null; // demandé par la direction
+  volet2?: { signeLe: Date | null; certificatScolarite: boolean; ayantsDroit: boolean } | null; // demandé par la direction
 }
 
 // Signé dans l'appli, ou imprimé, signé à la main et redéposé.
@@ -116,7 +116,7 @@ export function etatDossier(d: {
   employeurSigneLe: Date | null;
   envoyeApicilLe: Date | null;
   pieces: { type: TypePiece }[];
-  volet2?: { signeLe: Date | null; certificatScolarite: boolean } | null;
+  volet2?: { signeLe: Date | null; certificatScolarite: boolean; ayantsDroit: boolean } | null;
 }): EtatDossier {
   return {
     categorie: d.categorie,
@@ -151,7 +151,8 @@ export function attendus(d: EtatDossier): Attendu[] {
       ? [
           { cle: "volet2", libelle: "Volet 2 (ayants droit, options) complété et signé", fait: !!d.volet2.signeLe || d.pieces.includes("VOLET_2") },
           a("PIECE_IDENTITE"),
-          a("ATTESTATION_AYANT_DROIT"),
+          // Sans personne à couvrir (option facultative seule), rien à justifier de plus.
+          ...(d.volet2.ayantsDroit ? [a("ATTESTATION_AYANT_DROIT")] : []),
           ...(d.volet2.certificatScolarite ? [a("CERTIFICAT_SCOLARITE")] : []),
         ]
       : []),

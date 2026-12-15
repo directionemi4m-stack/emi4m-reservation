@@ -35,7 +35,7 @@ export default async function AdminMutuellePage() {
         informeLe: true,
         documentUrl: true,
         user: { select: { actif: true } },
-        volet2: { select: { signeLe: true, certificatScolarite: true, demandeLe: true } },
+        volet2: { select: { signeLe: true, certificatScolarite: true, ayantsDroit: true, demandeLe: true } },
         pieces: { select: { id: true, type: true, libelle: true, deposeLe: true, driveUrl: true }, orderBy: { deposeLe: "asc" } },
       },
     }),
