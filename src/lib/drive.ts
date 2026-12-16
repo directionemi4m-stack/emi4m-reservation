@@ -1295,7 +1295,7 @@ async function dossierPersonnel(drive: ReturnType<typeof google.drive>) {
 
 // « Dossiers du personnel / RIVAL Jeanne / Arrêts de travail / 2026-12-01 Arrêt maladie.pdf »,
 // dans le Drive de la direction (non partagé).
-export async function deposerDocumentPersonnel(params: { dossierSalarie: string; rubrique: string; nomFichier: string; contenu: Uint8Array; fichierExistantId?: string | null }) {
+export async function deposerDocumentPersonnel(params: { dossierSalarie: string; rubrique: string; nomFichier: string; contenu: Uint8Array; mimeType?: string; fichierExistantId?: string | null }) {
   const client = await creerClientDrive();
   if (!client) return null;
   await dossierPersonnel(client.drive);
@@ -1303,7 +1303,7 @@ export async function deposerDocumentPersonnel(params: { dossierSalarie: string;
     dossiers: [params.dossierSalarie, params.rubrique],
     nomFichier: params.nomFichier,
     contenu: params.contenu,
-    mimeType: "application/pdf",
+    mimeType: params.mimeType ?? "application/pdf",
     fichierExistantId: params.fichierExistantId,
   });
 }
