@@ -1,14 +1,22 @@
-// Bilans de projets et comptes rendus de réunions : déposés par la direction, lus par tous
-// les profs, classés par année scolaire. Module pur, utilisable côté client comme serveur.
+// Bilans de projets et comptes rendus de réunions : déposés par la direction, classés par
+// année scolaire. Module pur, utilisable côté client comme serveur.
+//
+// Tout le monde ne voit pas tout : les bilans de projets et les réunions d'équipe sont lus
+// par tous les salariés ; les comptes rendus de rendez-vous avec un partenaire (mairie,
+// crèche, collège…) restent à la direction.
 
 export const TYPES_COMPTE_RENDU = [
-  { valeur: "BILAN_PROJET", label: "Bilan de projet", pluriel: "Bilans de projets" },
-  { valeur: "REUNION", label: "Compte rendu de réunion", pluriel: "Comptes rendus de réunions" },
+  { valeur: "BILAN_PROJET", label: "Bilan de projet", pluriel: "Bilans de projets", pourTous: true },
+  { valeur: "REUNION", label: "Compte rendu de réunion d'équipe", pluriel: "Comptes rendus de réunions d'équipe", pourTous: true },
+  { valeur: "REUNION_PARTENAIRE", label: "Rendez-vous avec un partenaire", pluriel: "Rendez-vous avec les partenaires", pourTous: false },
 ] as const;
 
 export type TypeCompteRendu = (typeof TYPES_COMPTE_RENDU)[number]["valeur"];
 
 export const estTypeCompteRendu = (t: string): t is TypeCompteRendu => TYPES_COMPTE_RENDU.some((x) => x.valeur === t);
+
+// Un document que tout salarié connecté peut ouvrir ; les autres sont réservés à la direction.
+export const lisibleParTous = (t: TypeCompteRendu) => TYPES_COMPTE_RENDU.find((x) => x.valeur === t)?.pourTous ?? false;
 
 export const TITRE_MAX = 120;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extensionBureau, grouperParAnnee, nomFichierCompteRendu } from "./comptesRendus";
+import { extensionBureau, grouperParAnnee, lisibleParTous, nomFichierCompteRendu } from "./comptesRendus";
 
 const j = (t: string) => new Date(`${t}T00:00:00.000Z`);
 const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0]);
@@ -16,6 +16,14 @@ describe("grouperParAnnee", () => {
     expect(r.map((x) => x.annee)).toEqual([2026, 2025]);
     expect(r[0].groupes.map((g) => g.documents.map((d) => d.id))).toEqual([["c", "b"]]);
     expect(r[1].groupes.map((g) => [g.type, g.documents[0].id])).toEqual([["BILAN_PROJET", "d"], ["REUNION", "a"]]);
+  });
+});
+
+describe("qui peut lire", () => {
+  it("ouvre les bilans et les réunions d'équipe à tous, garde les partenaires pour la direction", () => {
+    expect(lisibleParTous("BILAN_PROJET")).toBe(true);
+    expect(lisibleParTous("REUNION")).toBe(true);
+    expect(lisibleParTous("REUNION_PARTENAIRE")).toBe(false);
   });
 });
 

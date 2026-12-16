@@ -25,6 +25,8 @@ export interface FicheCompteRendu {
 // souvent sur l'année qui vient de finir.
 function Champs({ fiche, aujourdHui }: { fiche?: FicheCompteRendu; aujourdHui: string }) {
   const [date, setDate] = useState(fiche?.date ?? aujourdHui);
+  const [type, setType] = useState<string>(fiche?.type ?? TYPES_COMPTE_RENDU[0].valeur);
+  const pourTous = TYPES_COMPTE_RENDU.find((t) => t.valeur === type)?.pourTous ?? true;
   const [choix, setChoix] = useState<number | null>(fiche?.annee ?? null);
   const courante = anneeScolaireDebut(new Date(`${aujourdHui}T00:00:00.000Z`));
   const deLaDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? anneeScolaireDebut(new Date(`${date}T00:00:00.000Z`)) : courante;
@@ -34,13 +36,16 @@ function Champs({ fiche, aujourdHui }: { fiche?: FicheCompteRendu; aujourdHui: s
     <>
       <label className={etiquette}>
         Type
-        <select name="type" defaultValue={fiche?.type ?? TYPES_COMPTE_RENDU[0].valeur} className={champClass}>
+        <select name="type" value={type} onChange={(e) => setType(e.target.value)} className={champClass}>
           {TYPES_COMPTE_RENDU.map((t) => (
             <option key={t.valeur} value={t.valeur}>
               {t.label}
             </option>
           ))}
         </select>
+        <span className={pourTous ? "text-xs font-normal text-slate-500" : "text-xs font-normal text-status-occupee"}>
+          {pourTous ? "Tous les salariés pourront le lire." : "Réservé à la direction : les salariés ne le verront pas."}
+        </span>
       </label>
       <label className={etiquette}>
         Titre
@@ -77,7 +82,7 @@ export function AjoutCompteRendu({ aujourdHui }: { aujourdHui: string }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-brand-slate">Ajouter un document</h2>
-          <p className="text-xs text-slate-500">Tous les profs pourront le lire.</p>
+          <p className="text-xs text-slate-500">Qui le verra dépend du type choisi.</p>
         </div>
         <button type="button" onClick={() => setOuvert(false)} className="text-xs text-slate-500 underline">
           Fermer
@@ -108,7 +113,7 @@ export function GererCompteRendu({ fiche, aujourdHui }: { fiche: FicheCompteRend
           action={retirerCompteRendu}
           onSubmit={(e) => {
             const suite = fiche.copieDrive ? "Sa copie part dans la corbeille du Drive (récupérable 30 jours)." : "Il n'a pas de copie dans le Drive : il sera supprimé définitivement.";
-            if (!window.confirm(`Retirer « ${fiche.titre} » ? Les profs ne le verront plus. ${suite}`)) e.preventDefault();
+            if (!window.confirm(`Retirer « ${fiche.titre} » ? Il ne sera plus dans l'appli. ${suite}`)) e.preventDefault();
           }}
         >
           <input type="hidden" name="id" value={fiche.id} />

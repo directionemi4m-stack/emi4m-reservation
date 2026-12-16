@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "TypeCompteRendu" ADD VALUE 'REUNION_PARTENAIRE';
