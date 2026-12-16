@@ -1983,7 +1983,35 @@ model SalarieSante {
   absences          AbsenceSalarie[]
   depart            DepartSalarie?
   entretiens        EntretienSalarie[]
+  attestations      AttestationTravail[]
   contrats          ContratProf[] // seulement sans compte (sinon rattachés au compte)
+}
+
+// Attestation de travail d'un salarié ou d'un ancien salarié : elle atteste qu'il exerce,
+// ou qu'il a exercé, telle fonction dans l'école. Écrite par l'appli, signée d'office avec
+// la signature enregistrée de la direction, rangée dans le Drive et envoyée par mail.
+// Une attestation déjà rédigée ailleurs peut aussi être déposée telle quelle (« scan »).
+model AttestationTravail {
+  id          String       @id @default(cuid())
+  salarieId   String
+  salarie     SalarieSante @relation(fields: [salarieId], references: [id], onDelete: Cascade)
+  emiseLe     DateTime     @db.Date
+  fonction    String // « professeure de violoncelle »
+  enPoste     Boolean      @default(true) // exerce, sinon a exercé
+  debut       DateTime?    @db.Date
+  fin         DateTime?    @db.Date
+  precisions  String? // phrase ajoutée (temps de travail, type de contrat…)
+  signee      Boolean      @default(false) // signature de la direction apposée
+  scan        Boolean      @default(false) // document d'origine déposé, non écrit par l'appli
+  pdf         Bytes
+  nomFichier  String
+  driveFileId String?
+  driveUrl    String?
+  envoyeeLe   DateTime?
+  envoyeeA    String?
+  creeLe      DateTime     @default(now())
+
+  @@index([salarieId, emiseLe])
 }
 
 enum TypeContratTravail {

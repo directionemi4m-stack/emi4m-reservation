@@ -188,6 +188,17 @@ export async function archiverLettreDepart(id: string): Promise<boolean> {
   return true;
 }
 
+// « Dossiers du personnel / BIECHLE Brigitte / Attestations de travail / 2024-09-13 Attestation de travail.pdf ».
+export async function archiverAttestation(id: string): Promise<boolean> {
+  const a = await db.attestationTravail.findUnique({ where: { id }, select: { pdf: true, emiseLe: true, driveFileId: true, salarie: { select: { prenom: true, nom: true } } } });
+  if (!a) return false;
+  const nomFichier = `${iso(a.emiseLe)} Attestation de travail.pdf`;
+  const depot = await deposerDocumentPersonnel({ dossierSalarie: dossierSalarie(a.salarie), rubrique: "Attestations de travail", nomFichier, contenu: a.pdf, fichierExistantId: a.driveFileId });
+  if (!depot) return false;
+  await db.attestationTravail.update({ where: { id }, data: { driveFileId: depot.id, driveUrl: depot.url, nomFichier } });
+  return true;
+}
+
 export async function archiverEntretien(id: string): Promise<boolean> {
   const e = await db.entretienSalarie.findUnique({ where: { id }, select: { pdf: true, type: true, date: true, driveFileId: true, salarie: { select: { prenom: true, nom: true } } } });
   if (!e?.pdf) return false;

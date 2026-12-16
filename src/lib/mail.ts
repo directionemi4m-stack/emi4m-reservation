@@ -808,6 +808,24 @@ export async function envoyerMailBulletinPaie(params: { salarie: { prenom: strin
   if (resultat.rejected.filter(Boolean).length > 0) throw new Error(`Adresse refusée : ${salarie.email}`);
 }
 
+// Attestation de travail envoyée par la direction au salarié ou à l'ancien salarié, en
+// pièce jointe. Les réponses arrivent à la direction.
+export async function envoyerMailAttestationTravail(params: { a: string; prenom: string; message: string; pdf: Uint8Array; nomFichier: string }) {
+  const transport = creerTransporteur();
+  const texte = `Bonjour ${params.prenom},\n\n${params.message}\n\nLa direction de l'EMI4M`;
+  const resultat = await transport.sendMail({
+    to: params.a,
+    cc: EMAIL_DIRECTION,
+    from: process.env.EMAIL_FROM,
+    replyTo: EMAIL_DIRECTION,
+    subject: "Votre attestation de travail",
+    text: texte,
+    html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:${COULEUR_SLATE};">${h(texte).replace(/\n/g, "<br>")}</div>`,
+    attachments: [{ filename: params.nomFichier, content: Buffer.from(params.pdf), contentType: "application/pdf" }],
+  });
+  if (resultat.rejected.filter(Boolean).length > 0) throw new Error(`Adresse refusée : ${params.a}`);
+}
+
 // Mail au cabinet de paie (arrêt de travail, départ), relu et envoyé par la direction depuis
 // l'appli : copie à la boîte de la direction, réponses vers elle.
 export async function envoyerMailCabinet(params: { a: string; sujet: string; message: string; pieces: { nomFichier: string; pdf: Uint8Array }[] }) {

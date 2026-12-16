@@ -6,7 +6,9 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { scanEnPdf } from "@/lib/scanEnPdf";
 import { mettreALaCorbeilleDrive } from "@/lib/drive";
-import { envoyerMailCabinet } from "@/lib/mail";
+import { lireCoordonnees } from "@/lib/coordonneesServeur";
+import { genererAttestationTravail } from "@/lib/rhPdf";
+import { envoyerMailAttestationTravail, envoyerMailCabinet } from "@/lib/mail";
 import { synchroniserAbsencesProf } from "@/lib/sheets";
 import {
   CATEGORIES_PREAVIS,
@@ -21,13 +23,14 @@ import {
   type TypeAbsence,
   type TypeContrat,
 } from "@/lib/rh";
-import { archiverAbsence, archiverEntretien, archiverLettreDepart, aujourdHuiUTC, marquerSeances, prevoirVisiteReprise } from "@/lib/rhServeur";
+import { archiverAbsence, archiverAttestation, archiverEntretien, archiverLettreDepart, aujourdHuiUTC, marquerSeances, prevoirVisiteReprise } from "@/lib/rhServeur";
 
 export type EtatAction = { succes: boolean; message?: string };
 
 async function exigerDirection() {
   const session = await auth();
   if (session?.user.role !== "ADMIN") throw new Error("Accès réservé à la direction.");
+  return session.user.id;
 }
 
 const champ = (fd: FormData, nom: string, max = 200) => String(fd.get(nom) ?? "").trim().slice(0, max);
@@ -331,6 +334,75 @@ export async function annulerDepart(fd: FormData) {
   if (d.compteFermeLe && d.salarie.userId) await db.user.update({ where: { id: d.salarie.userId }, data: { actif: true } });
   await corbeille(d.driveFileId);
   revalider(d.salarieId);
+}
+
+// --- Attestations de travail ---
+
+// L'attestation est écrite par l'appli, signée d'office avec la signature enregistrée de la
+// direction (page des bulletins), puis rangée dans le Drive.
+export async function creerAttestation(_etat: EtatAction, fd: FormData): Promise<EtatAction> {
+  const directionId = await exigerDirection();
+  const salarieId = champ(fd, "salarieId", 40);
+  const s = await db.salarieSante.findUnique({ where: { id: salarieId }, select: { prenom: true, nom: true, sexe: true } });
+  if (!s) return { succes: false, message: "Cette fiche n'existe plus." };
+  const fonction = champ(fd, "fonction", 120);
+  if (!fonction) return { succes: false, message: "Indiquez la fonction exercée (« professeure de violoncelle »)." };
+  const dates = lireDates(fd, ["debut", "fin", "emiseLe"] as const);
+  if (!dates) return { succes: false, message: "Une date est invalide." };
+  const enPoste = champ(fd, "enPoste", 5) !== "non";
+  if (!enPoste && !dates.fin) return { succes: false, message: "Pour un ancien salarié, indiquez le dernier jour travaillé." };
+  if (dates.debut && dates.fin && dates.fin < dates.debut) return { succes: false, message: "Le dernier jour est avant le premier." };
+  const emiseLe = dates.emiseLe ?? aujourdHuiUTC();
+  const precisions = ou(champ(fd, "precisions", 600));
+  const [c, sig] = await Promise.all([lireCoordonnees(), db.signatureBulletin.findUnique({ where: { userId: directionId }, select: { image: true } })]);
+  const pdf = await genererAttestationTravail(c, { salarie: s, fonction, enPoste, debut: dates.debut, fin: dates.fin, precisions, emiseLe }, sig?.image);
+  const a = await db.attestationTravail.create({
+    data: {
+      salarieId,
+      emiseLe,
+      fonction,
+      enPoste,
+      debut: dates.debut,
+      fin: dates.fin,
+      precisions,
+      signee: !!sig,
+      pdf: Uint8Array.from(pdf),
+      nomFichier: `${emiseLe.toISOString().slice(0, 10)} Attestation de travail.pdf`,
+    },
+  });
+  const drive = await suiteDrive(() => archiverAttestation(a.id));
+  revalider(salarieId);
+  return { succes: true, message: `Attestation créée${sig ? " et signée" : " (sans signature : enregistrez la vôtre sur un bulletin CHAM pour qu'elle soit apposée)"}.${drive}` };
+}
+
+export async function envoyerAttestation(_etat: EtatAction, fd: FormData): Promise<EtatAction> {
+  await exigerDirection();
+  const a = await db.attestationTravail.findUnique({
+    where: { id: champ(fd, "id", 40) },
+    select: { id: true, salarieId: true, pdf: true, nomFichier: true, salarie: { select: { prenom: true, nom: true } } },
+  });
+  if (!a) return { succes: false, message: "Cette attestation n'existe plus." };
+  const email = champ(fd, "email", 200);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { succes: false, message: "Indiquez une adresse mail valide." };
+  const message = champ(fd, "message", 3000) || "Vous trouverez ci-joint votre attestation de travail.";
+  try {
+    await envoyerMailAttestationTravail({ a: email, prenom: a.salarie.prenom, message, pdf: a.pdf, nomFichier: `Attestation de travail - ${a.salarie.nom.toUpperCase()} ${a.salarie.prenom}.pdf` });
+  } catch (erreur) {
+    console.error("Attestation de travail non envoyée :", erreur);
+    return { succes: false, message: "Le mail n'est pas parti : vérifiez l'adresse puis réessayez." };
+  }
+  await db.attestationTravail.update({ where: { id: a.id }, data: { envoyeeLe: new Date(), envoyeeA: email } });
+  revalider(a.salarieId);
+  return { succes: true, message: `Envoyée à ${email} (copie à la direction).` };
+}
+
+export async function supprimerAttestation(fd: FormData) {
+  await exigerDirection();
+  const a = await db.attestationTravail.findUnique({ where: { id: champ(fd, "id", 40) }, select: { id: true, salarieId: true, driveFileId: true } });
+  if (!a) return;
+  await db.attestationTravail.delete({ where: { id: a.id } });
+  await corbeille(a.driveFileId);
+  revalider(a.salarieId);
 }
 
 // --- Entretiens ---

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChoixScan } from "@/components/achats/ChoixScan";
 import { champClass, FormSante, libelleClass } from "@/components/sante/FormSante";
-import { ajouterEntretien, enregistrerAbsence, enregistrerDepart, envoyerAuCabinet } from "@/app/(app)/admin/rh/actions";
+import { ajouterEntretien, creerAttestation, enregistrerAbsence, enregistrerDepart, envoyerAttestation, envoyerAuCabinet } from "@/app/(app)/admin/rh/actions";
 import {
   dernierJourPropose,
   LIBELLE_MOTIF_DEPART,
@@ -173,6 +173,72 @@ export function FormEntretien({ salarieId }: { salarieId: string }) {
       <div className="sm:col-span-2">
         <ChoixScan libelle="Compte rendu signé (PDF ou photos, facultatif)" />
       </div>
+    </FormSante>
+  );
+}
+
+// Attestation de travail : l'appli l'écrit, la signe avec la signature de la direction et la
+// range dans le Drive. Les champs sont pré-remplis avec la fiche du salarié.
+export function FormAttestation({ salarieId, fonction, enPoste, debut, fin, aujourdHui }: { salarieId: string; fonction: string; enPoste: boolean; debut: string; fin: string; aujourdHui: string }) {
+  const [encore, setEncore] = useState(enPoste);
+  return (
+    <FormSante action={creerAttestation} libelle="Créer l'attestation" vider className="grid gap-3 sm:grid-cols-2">
+      <input type="hidden" name="salarieId" value={salarieId} />
+      <label className={`${libelleClass} sm:col-span-2`}>
+        Fonction, telle qu&apos;elle apparaîtra
+        <input name="fonction" required defaultValue={fonction} placeholder="professeure de violoncelle" className={champClass} />
+      </label>
+      <label className={libelleClass}>
+        Situation
+        <select name="enPoste" defaultValue={enPoste ? "oui" : "non"} onChange={(e) => setEncore(e.target.value === "oui")} className={champClass}>
+          <option value="oui">Exerce aujourd&apos;hui</option>
+          <option value="non">A exercé (ancien salarié)</option>
+        </select>
+      </label>
+      <label className={libelleClass}>
+        Date de l&apos;attestation
+        <input type="date" name="emiseLe" defaultValue={aujourdHui} className={champClass} />
+      </label>
+      <label className={libelleClass}>
+        Depuis le (facultatif)
+        <input type="date" name="debut" defaultValue={debut} className={champClass} />
+      </label>
+      <label className={libelleClass}>
+        {encore ? "Jusqu'au (laisser vide)" : "Dernier jour travaillé"}
+        <input type="date" name="fin" defaultValue={fin} required={!encore} className={champClass} />
+      </label>
+      <label className={`${libelleClass} sm:col-span-2`}>
+        Phrase à ajouter (facultatif)
+        <input name="precisions" maxLength={600} placeholder="Elle y est employée en contrat à durée indéterminée intermittent." className={champClass} />
+      </label>
+      <p className="text-xs text-slate-500 sm:col-span-2">
+        La signature enregistrée de la direction est apposée d&apos;office, et l&apos;attestation est rangée dans le Drive (Dossiers du personnel).
+      </p>
+    </FormSante>
+  );
+}
+
+// Envoi de l'attestation au salarié ou à l'ancien salarié, en pièce jointe.
+export function FormEnvoiAttestation({ id, email, prenom }: { id: string; email: string; prenom: string }) {
+  return (
+    <FormSante action={envoyerAttestation} libelle="Envoyer par mail" enCours="Envoi…" className="flex flex-col gap-3">
+      <input type="hidden" name="id" value={id} />
+      <label className={libelleClass}>
+        À
+        <input name="email" type="email" required defaultValue={email} placeholder="adresse du salarié" className={champClass} />
+      </label>
+      <label className={libelleClass}>
+        Message
+        <textarea
+          name="message"
+          rows={4}
+          defaultValue={`Vous trouverez ci-joint l'attestation de travail que vous avez demandée.\n\nN'hésitez pas à me dire s'il y manque une précision.`}
+          className={champClass}
+        />
+      </label>
+      <p className="text-xs text-slate-500">
+        Le mail part à {prenom} avec le PDF en pièce jointe, copie à la boîte de la direction.
+      </p>
     </FormSante>
   );
 }

@@ -29,8 +29,8 @@ import {
 } from "@/lib/rh";
 import { champClass, FormSante, libelleClass } from "@/components/sante/FormSante";
 import { BoutonConfirme } from "@/components/sante/BoutonConfirme";
-import { FormAbsence, FormDepart, FormEntretien } from "@/components/rh/FormulairesRH";
-import { annulerDepart, basculerEtape, casierVu, enregistrerFiche, supprimerAbsence, supprimerEntretien, validerAbsence } from "../actions";
+import { FormAbsence, FormAttestation, FormDepart, FormEntretien, FormEnvoiAttestation } from "@/components/rh/FormulairesRH";
+import { annulerDepart, basculerEtape, casierVu, enregistrerFiche, supprimerAbsence, supprimerAttestation, supprimerEntretien, validerAbsence } from "../actions";
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -52,7 +52,7 @@ export default async function FicheRhPage({ params, searchParams }: { params: Pr
       titreSejourType: true,
       titreSejourNumero: true,
       notes: true,
-      user: { select: { id: true, actif: true } },
+      user: { select: { id: true, actif: true, email: true } },
       absences: {
         orderBy: { debut: "desc" },
         select: { id: true, type: true, debut: true, fin: true, prolongation: true, statut: true, deposeParSalarie: true, commentaire: true, nomFichier: true, driveUrl: true, cabinetPrevenuLe: true },
@@ -61,6 +61,10 @@ export default async function FicheRhPage({ params, searchParams }: { params: Pr
         select: { id: true, motif: true, notifieLe: true, dernierJour: true, preavisMois: true, preavisDispense: true, notes: true, nomFichier: true, driveUrl: true, etapesFaites: true, cabinetPrevenuLe: true, compteFermeLe: true },
       },
       entretiens: { orderBy: { date: "desc" }, select: { id: true, type: true, date: true, commentaire: true, nomFichier: true, driveUrl: true } },
+      attestations: {
+        orderBy: { emiseLe: "desc" },
+        select: { id: true, emiseLe: true, fonction: true, enPoste: true, debut: true, fin: true, signee: true, scan: true, driveUrl: true, envoyeeLe: true, envoyeeA: true },
+      },
     },
   });
   if (!s) notFound();
@@ -312,6 +316,70 @@ export default async function FicheRhPage({ params, searchParams }: { params: Pr
             </div>
           </details>
         )}
+      </section>
+
+      {/* Attestations de travail */}
+      <section className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-sm">
+        <h2 className="text-sm font-semibold text-brand-slate">Attestations de travail</h2>
+        <p className="text-xs text-slate-500">
+          Pour une banque, un bailleur, France Travail&nbsp;: l&apos;appli écrit l&apos;attestation, y pose la signature de la direction, la range dans le Drive et l&apos;envoie au salarié ou à
+          l&apos;ancien salarié.
+        </p>
+        {s.attestations.length > 0 && (
+          <ul className="flex flex-col divide-y divide-slate-100">
+            {s.attestations.map((a) => (
+              <li key={a.id} className="flex flex-col gap-2 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-800">
+                    {jour(a.emiseLe)} · {a.fonction}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {[
+                      a.enPoste ? "en poste" : "ancien salarié",
+                      a.debut && a.fin ? `du ${jour(a.debut)} au ${jour(a.fin)}` : a.debut ? `depuis le ${jour(a.debut)}` : a.fin ? `jusqu'au ${jour(a.fin)}` : null,
+                      a.scan ? "document d'origine déposé" : a.signee ? "signée" : "sans signature",
+                      a.envoyeeLe ? `envoyée le ${quand(a.envoyeeLe)} à ${a.envoyeeA}` : "pas encore envoyée",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a href={`/api/rh/attestation/${a.id}`} target="_blank" rel="noopener" className={bouton}>
+                    <IconFileTypePdf size={14} aria-hidden /> Attestation
+                  </a>
+                  {a.driveUrl && (
+                    <a href={a.driveUrl} target="_blank" rel="noopener" className={lien}>
+                      <IconExternalLink size={13} aria-hidden /> Drive
+                    </a>
+                  )}
+                  <BoutonConfirme action={supprimerAttestation} id={a.id} question="Supprimer cette attestation ? Le fichier du Drive part à la corbeille.">
+                    <IconTrash size={13} aria-hidden /> Supprimer
+                  </BoutonConfirme>
+                </div>
+                <details className="rounded-md bg-slate-50 p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-brand-accent">{a.envoyeeLe ? "Renvoyer par mail" : "Envoyer par mail"}</summary>
+                  <div className="mt-3">
+                    <FormEnvoiAttestation id={a.id} email={a.envoyeeA ?? s.user?.email ?? ""} prenom={s.prenom} />
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details className="rounded-md border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-medium text-brand-accent">Écrire une attestation de travail</summary>
+          <div className="mt-3">
+            <FormAttestation
+              salarieId={s.id}
+              fonction={(s.poste ?? "").toLowerCase()}
+              enPoste={!s.sortieLe}
+              debut={iso(s.embaucheLe)}
+              fin={iso(s.sortieLe)}
+              aujourdHui={iso(aujourdHui)}
+            />
+          </div>
+        </details>
       </section>
 
       {/* Entretiens */}

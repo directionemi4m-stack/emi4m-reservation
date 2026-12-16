@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { nettoyer } from "@/lib/bulletinPdf";
+import { copieIndependante, nettoyer } from "@/lib/bulletinPdf";
+import { LOGO_EMI4M } from "@/lib/bulletinLogos";
 import { decouperLignes } from "@/lib/bulletinsCham";
 import type { Coordonnees } from "@/lib/programmes";
 
@@ -12,7 +13,8 @@ const ARDOISE = rgb(0.17, 0.24, 0.31);
 const TEXTE = rgb(0.13, 0.13, 0.13);
 const GRIS = rgb(0.45, 0.47, 0.5);
 
-const jourLong = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+// « 1er octobre 2021 », « 30 septembre 2025 » : en français, seul le premier du mois est ordinal.
+const jourLong = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ");
 const jourCourt = (d: Date | null) => (d ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }) : "");
 const aujourdHui = () => new Date(`${new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })}T00:00:00.000Z`);
 
@@ -32,7 +34,7 @@ function signataire(c: Coordonnees) {
   return { nom: "", qualite: "La direction" };
 }
 
-async function courrier(c: Coordonnees, titre: string, dessiner: (outils: Outils) => void) {
+async function courrier(c: Coordonnees, titre: string, dessiner: (outils: Outils) => void, signature?: Uint8Array | null) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(titre);
   pdf.setAuthor(c.sigle);
@@ -40,13 +42,23 @@ async function courrier(c: Coordonnees, titre: string, dessiner: (outils: Outils
   const normale = await pdf.embedFont(StandardFonts.Helvetica);
   const grasse = await pdf.embedFont(StandardFonts.HelveticaBold);
   const outils = new Outils(page, normale, grasse);
-  // En-tête : l'école.
-  outils.ligne(c.nom, { police: grasse, taille: 11, couleur: ARDOISE });
-  for (const l of c.adresse.trim().split(/\s*\r?\n\s*/)) outils.ligne(l, { taille: 9, couleur: GRIS });
-  if (c.siret) outils.ligne(`SIRET ${c.siret}`, { taille: 9, couleur: GRIS });
-  if (c.email || c.telephone) outils.ligne([c.telephone, c.email].filter(Boolean).join(" · "), { taille: 9, couleur: GRIS });
+  // En-tête : le logo de l'école, puis ses coordonnées.
+  const logo = await pdf.embedJpg(copieIndependante(Buffer.from(LOGO_EMI4M, "base64")));
+  page.drawImage(logo, { x: MARGE, y: outils.y - 44, width: (logo.width * 52) / logo.height, height: 52 });
+  const xEcole = MARGE + 64;
+  outils.ligne(c.nom, { police: grasse, taille: 11, couleur: ARDOISE, x: xEcole });
+  for (const l of c.adresse.trim().split(/\s*\r?\n\s*/)) outils.ligne(l, { taille: 9, couleur: GRIS, x: xEcole });
+  if (c.siret) outils.ligne(`SIRET ${c.siret}`, { taille: 9, couleur: GRIS, x: xEcole });
+  if (c.email || c.telephone) outils.ligne([c.telephone, c.email].filter(Boolean).join(" · "), { taille: 9, couleur: GRIS, x: xEcole });
   outils.y -= 18;
   dessiner(outils);
+  // Signature enregistrée de la direction, posée à l'emplacement réservé par le courrier.
+  const place = outils.emplacementSignature;
+  if (signature && place) {
+    const image = await pdf.embedPng(copieIndependante(signature));
+    const echelle = Math.min(160 / image.width, 48 / image.height);
+    page.drawImage(image, { x: place.x, y: place.y, width: image.width * echelle, height: image.height * echelle });
+  }
   return pdf.save();
 }
 
@@ -78,6 +90,12 @@ class Outils {
   espace(n: number) {
     this.y -= n;
   }
+  // Réserve la place de la signature manuscrite et la retient pour `courrier`.
+  reserverSignature(x = 330, hauteur = 48) {
+    this.emplacementSignature = { x, y: this.y - hauteur };
+    this.y -= hauteur + 4;
+  }
+  emplacementSignature: { x: number; y: number } | null = null;
 }
 
 export interface DonneesDepartCourrier {
@@ -144,6 +162,54 @@ export async function genererCertificatTravail(c: Coordonnees, d: DonneesDepartC
     o.espace(6);
     o.ligne([sig.nom, sig.qualite].filter(Boolean).join(", "), { x: 330 });
   });
+}
+
+// --- Attestation de travail ---
+
+export interface DonneesAttestation {
+  salarie: PersonneCourrier;
+  fonction: string; // « professeure de violoncelle »
+  enPoste: boolean; // exerce aujourd'hui, sinon a exercé
+  debut: Date | null;
+  fin: Date | null;
+  precisions: string | null;
+  emiseLe: Date;
+}
+
+// Phrase de la période : « depuis le 1er octobre 2021 », « du 1er octobre 2022 au 30 septembre 2025 ».
+export function periodeAttestation(d: DonneesAttestation) {
+  if (d.enPoste) return d.debut ? ` depuis le ${jourLong(d.debut)}` : "";
+  if (d.debut && d.fin) return `, du ${jourLong(d.debut)} au ${jourLong(d.fin)}`;
+  if (d.fin) return ` jusqu'au ${jourLong(d.fin)}`;
+  return d.debut ? ` à compter du ${jourLong(d.debut)}` : "";
+}
+
+// Attestation de travail remise au salarié (ou à l'ancien salarié) à sa demande : elle dit
+// qu'il exerce, ou qu'il a exercé, telle fonction dans l'école. La signature de la direction
+// est apposée par l'appli quand elle est enregistrée.
+export async function genererAttestationTravail(c: Coordonnees, d: DonneesAttestation, signature?: Uint8Array | null): Promise<Uint8Array> {
+  const s = d.salarie;
+  const sig = signataire(c);
+  const qui = `${civilite(s) === "Madame, Monsieur" ? "" : `${civilite(s)} `}${s.nom.toUpperCase()} ${s.prenom}`;
+  return courrier(
+    c,
+    `Attestation de travail, ${s.prenom} ${s.nom}`,
+    (o) => {
+      o.espace(10);
+      o.gras("ATTESTATION DE TRAVAIL", 14);
+      o.espace(10);
+      o.paragraphe(
+        `Je soussigné${sig.nom ? `(e) ${sig.nom}` : "(e)"}, ${sig.qualite.toLowerCase()} de l'association ${c.nom} (${c.sigle}), établie ${c.adresse.trim().split(/\s*\r?\n\s*/).join(", ")}${c.siret ? `, SIRET ${c.siret}` : ""}, atteste et certifie que ${qui} ${d.enPoste ? "exerce" : `a exercé`} en qualité de ${d.fonction} au sein de notre établissement${periodeAttestation(d)}.`
+      );
+      if (d.precisions) o.paragraphe(d.precisions);
+      o.paragraphe(`Cette attestation est délivrée à la demande de l'intéressé${accord(s, "e", "", "(e)")} pour servir et valoir ce que de droit.`);
+      o.espace(10);
+      o.ligne(`${villeDe(c.adresse) ? `Fait à ${villeDe(c.adresse)}, l` : "L"}e ${jourLong(d.emiseLe)}`, { x: 330 });
+      o.ligne([sig.nom, sig.qualite].filter(Boolean).join(", "), { x: 330 });
+      o.reserverSignature();
+    },
+    signature
+  );
 }
 
 // --- Registre unique du personnel ---
