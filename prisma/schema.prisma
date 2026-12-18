@@ -121,6 +121,7 @@ model User {
   dossierMutuelle      DossierMutuelle?      @relation("DossierMutuelle")
   piecesMutuelle       PieceMutuelle[]       @relation("PiecesMutuelleDeposees")
   bulletinsPaie        BulletinPaie[]        @relation("BulletinsPaie")
+  documentsFormation   DocumentFormation[]
 }
 
 // Lien à usage unique envoyé par email pour définir ou réinitialiser le mot de
@@ -2349,4 +2350,46 @@ model BulletinPaie {
   @@index([mois])
   @@index([salarieId, mois])
   @@index([nom, prenom])
+}
+
+// --- Formations du personnel ---
+
+// Une session de formation (incendie, secourisme…). Les participants sont les salariés qui y
+// ont une convocation ou une attestation.
+model Formation {
+  id        String              @id @default(cuid())
+  titre     String
+  date      DateTime            @db.Date
+  horaires  String?
+  lieu      String?
+  organisme String?
+  creeLe    DateTime            @default(now())
+  documents DocumentFormation[]
+
+  @@index([date])
+}
+
+enum TypeDocumentFormation {
+  CONVOCATION // nominative
+  ATTESTATION // nominative, remise après la formation
+  PROGRAMME // lu par tous les participants
+  ADMINISTRATIF // devis, convention, liste : direction seulement
+}
+
+model DocumentFormation {
+  id          String                @id @default(cuid())
+  formationId String
+  formation   Formation             @relation(fields: [formationId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        TypeDocumentFormation
+  libelle     String
+  contenu     Bytes
+  nomFichier  String
+  driveFileId String?
+  envoyeLe    DateTime?
+  creeLe      DateTime              @default(now())
+
+  @@index([formationId])
+  @@index([userId])
 }

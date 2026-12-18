@@ -145,6 +145,7 @@ export const MON_DOSSIER: GroupeNav = {
     { href: "/mutuelle", label: "Ma mutuelle", icone: "mutuelle", couleur: "rose" },
     { href: "/paie", label: "Mes bulletins de paie", icone: "paie", couleur: "turquoise" },
     { href: "/absences", label: "Mes arrêts de travail", icone: "arret", couleur: "rouge" },
+    { href: "/formations", label: "Mes formations", icone: "ecole", couleur: "orange" },
   ],
 };
 
@@ -216,6 +217,7 @@ export const SECTIONS: SectionNav[] = [
       { href: "/admin/contrats", label: "Contrats profs", icone: "contrat", couleur: "indigo" },
       { href: "/admin/documents", label: "Signatures", icone: "signature", couleur: "indigo" },
       { href: "/admin/sante", label: "Visites médicales", icone: "sante", couleur: "rose" },
+      { href: "/admin/formations", label: "Formations", icone: "ecole", couleur: "orange" },
       { href: "/admin/mutuelle", label: "Mutuelle", icone: "mutuelle", couleur: "rose" },
       { href: "/admin/paie", label: "Bulletins de paie", icone: "paie", couleur: "turquoise" },
       { href: "/admin/cles", label: "Clés et badges", icone: "cles", couleur: "jaune" },

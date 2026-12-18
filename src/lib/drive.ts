@@ -1170,6 +1170,11 @@ export async function deposerFichierMutuelle(params: {
   return deposerSousRacine("Mutuelle APICIL 2027", params);
 }
 
+// « Sécurité et formations / 2027-02-12 Formation incendie… / programme.pdf ».
+export async function deposerFormation(params: { dossiers: string[]; nomFichier: string; contenu: Uint8Array; mimeType: string }) {
+  return deposerSousRacine("Sécurité et formations", params);
+}
+
 // Un fichier rangé sous un dossier racine retrouvé par son nom (créé au besoin), dans des
 // sous-dossiers créés au besoin. Un fichier déjà déposé est remplacé sur place.
 async function deposerSousRacine(
