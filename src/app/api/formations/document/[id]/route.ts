@@ -11,7 +11,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const doc = await db.documentFormation.findUnique({ where: { id }, select: { type: true, userId: true, formationId: true, contenu: true, nomFichier: true } });
   if (!doc) return new Response("Introuvable", { status: 404 });
   const participe = (await db.documentFormation.count({ where: { formationId: doc.formationId, userId: session.user.id } })) > 0;
-  if (!documentLisible(doc, { id: session.user.id, estDirection: session.user.role === "ADMIN", participe })) return new Response("Introuvable", { status: 404 });
+  if (!documentLisible(doc, { id: session.user.id, estDirection: session.user.role === "ADMIN" && !session.user.impersonation, participe })) return new Response("Introuvable", { status: 404 });
 
   return new Response(enFlux(doc.contenu), {
     headers: {

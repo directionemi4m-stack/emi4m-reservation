@@ -21,7 +21,8 @@ function Lien({ id, texte }: { id: string; texte: string }) {
 export default async function FormationsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  const estDirection = session.user.role === "ADMIN";
+  // En « se connecter en tant que », la direction voit exactement ce que voit le salarié.
+  const estDirection = session.user.role === "ADMIN" && !session.user.impersonation;
   const moi = session.user.id;
 
   const formations = await db.formation.findMany({
