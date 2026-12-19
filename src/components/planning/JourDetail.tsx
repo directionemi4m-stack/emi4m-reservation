@@ -13,6 +13,7 @@ const LIBELLE_TYPE = { recurrent: "Cours récurrent", reservation: "Réservation
 const STYLE_TYPE = { recurrent: "bg-brand-slate", reservation: "bg-status-occupee" } as const;
 
 function lienModification(b: BlocOccupation) {
+  if (b.agendaProfId) return `/agenda?profId=${b.agendaProfId}`;
   return b.type === "recurrent"
     ? `/admin/parametres/creneaux-recurrents?modifier=${b.id}#creneau-${b.id}`
     : `/admin/demandes?modifier=${b.id}#ligne-${b.id}`;

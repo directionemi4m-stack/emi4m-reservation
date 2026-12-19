@@ -15,6 +15,7 @@ import {
   minutesVersHeure,
 } from "@/lib/agenda";
 import type { JourSemaine, TypeCreneauAgenda } from "@/generated/prisma/client";
+import { chargerPlagesAgenda, minutesDe } from "@/lib/occupationAgenda";
 
 export type EtatAction = { succes: boolean; message?: string };
 
@@ -86,11 +87,38 @@ export async function ajouterCreneau(_etatPrecedent: EtatAction, formData: FormD
     };
   }
 
+  // La salle est occupée chaque semaine : elle ne doit pas être prise à cette heure par un
+  // autre prof (réservation à l'année ou cours de son emploi du temps).
+  if (salleId) {
+    const fin = heureDebutMinutes + dureeMinutes;
+    const reservations = await db.creneauRecurrent.findMany({
+      where: { salleId, jourSemaine, actif: true, profId: { not: profId } },
+      select: { heureDebut: true, heureFin: true, prof: { select: { prenom: true, nom: true } } },
+    });
+    const prise = reservations.find((r) => minutesDe(r.heureDebut) < fin && heureDebutMinutes < minutesDe(r.heureFin));
+    if (prise) {
+      return {
+        succes: false,
+        message: `Cette salle est déjà réservée par ${prise.prof.prenom} ${prise.prof.nom} de ${minutesVersHeure(minutesDe(prise.heureDebut))} à ${minutesVersHeure(minutesDe(prise.heureFin))}. Choisissez une autre salle ou voyez avec la direction.`,
+      };
+    }
+    const plages = await chargerPlagesAgenda({ salleIds: [salleId], jourSemaine, exclureProfId: profId });
+    const occupee = plages.find((p) => p.debut < fin && heureDebutMinutes < p.fin);
+    if (occupee) {
+      const autre = await db.user.findUnique({ where: { id: occupee.profId }, select: { prenom: true, nom: true } });
+      return {
+        succes: false,
+        message: `Cette salle est déjà occupée par ${autre ? `${autre.prenom} ${autre.nom}` : "un autre prof"} de ${minutesVersHeure(occupee.debut)} à ${minutesVersHeure(occupee.fin)}. Choisissez une autre salle ou voyez avec la direction.`,
+      };
+    }
+  }
+
   await db.creneauAgenda.create({
     data: { profId, jourSemaine, heureDebutMinutes, dureeMinutes, type, nom, lieuId, salleId, uneSemaineSurDeux },
   });
 
   revalidatePath("/agenda");
+  revalidatePath("/planning");
   await synchroniser(profId);
   return { succes: true };
 }
@@ -108,6 +136,7 @@ export async function supprimerCreneau(_etatPrecedent: EtatAction, formData: For
 
   await db.creneauAgenda.delete({ where: { id } });
   revalidatePath("/agenda");
+  revalidatePath("/planning");
   await synchroniser(creneau.profId);
   return { succes: true };
 }

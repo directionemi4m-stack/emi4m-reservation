@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import type { JourSemaine } from "@/generated/prisma/client";
+import { chargerPlagesAgenda, dateCouverteParAgenda, heureDe, minutesDe } from "@/lib/occupationAgenda";
 
 // getDay() : 0 = dimanche ... 6 = samedi
 const JOURS_SEMAINE: JourSemaine[] = [
@@ -74,6 +75,18 @@ export async function verifierDisponibilite(
     }
   }
 
+  // 1 bis. Conflit avec l'emploi du temps d'un prof (cours avec salle, chaque semaine)
+  if (dateCouverteParAgenda(candidat.date)) {
+    const plages = await chargerPlagesAgenda({ salleIds: [candidat.salleId], jourSemaine });
+    const bloquante = plages.find((p) => p.debut < minutesDe(fin) && minutesDe(debut) < p.fin);
+    if (bloquante) {
+      return {
+        disponible: false,
+        creneauBloquant: `Cours de l'emploi du temps du ${LIBELLES_JOUR[jourSemaine]} ${formatterHeure(heureDe(bloquante.debut))}–${formatterHeure(heureDe(bloquante.fin))}`,
+      };
+    }
+  }
+
   // 2. Conflit avec des réservations déjà validées ce jour-là
   const reservationsValidees = await db.demandeCreneau.findMany({
     where: {
@@ -103,6 +116,8 @@ export interface CreneauRecurrentCandidat {
   heureFin: string; // "HH:mm"
   dateDebut: Date;
   dateFin: Date | null;
+  // Prof concerné : ses propres cours d'emploi du temps ne bloquent pas sa réservation.
+  profId?: string;
 }
 
 // Vérifie qu'un nouveau créneau récurrent ne chevauche pas un créneau récurrent
@@ -134,6 +149,19 @@ export async function verifierConflitRecurrent(
         creneauBloquant: `Cours récurrent existant du ${LIBELLES_JOUR[candidat.jourSemaine]} ${formatterHeure(e.heureDebut)}–${formatterHeure(e.heureFin)}`,
       };
     }
+  }
+
+  const plages = await chargerPlagesAgenda({
+    salleIds: [candidat.salleId],
+    jourSemaine: candidat.jourSemaine,
+    exclureProfId: candidat.profId,
+  });
+  const bloquante = plages.find((p) => p.debut < minutesDe(fin) && minutesDe(debut) < p.fin);
+  if (bloquante) {
+    return {
+      disponible: false,
+      creneauBloquant: `Cours de l'emploi du temps d'un autre prof le ${LIBELLES_JOUR[candidat.jourSemaine]} ${formatterHeure(heureDe(bloquante.debut))}–${formatterHeure(heureDe(bloquante.fin))}`,
+    };
   }
 
   return { disponible: true };

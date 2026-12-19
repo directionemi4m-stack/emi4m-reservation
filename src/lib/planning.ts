@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { chargerPlagesAgenda, dateCouverteParAgenda, heureDe } from "@/lib/occupationAgenda";
 
 // Toutes les dates du planning sont manipulées en UTC (dates « pures » à minuit UTC,
 // heures stockées sur le 1er janvier 1970) — comme le reste de l'appli.
@@ -70,6 +71,8 @@ export interface BlocOccupation {
   heureDebut: Date;
   heureFin: Date;
   personne: string; // « Prénom Nom » de l'enseignant qui occupe la salle
+  // Cours de l'emploi du temps d'un prof (pas une réservation saisie par la direction).
+  agendaProfId?: string;
 }
 
 // Charge tout ce qui occupe les salles entre deux dates (incluses) : cours récurrents
@@ -81,7 +84,7 @@ export async function chargerOccupation(
 ): Promise<BlocOccupation[]> {
   if (salleIds.length === 0) return [];
 
-  const [recurrents, reservations] = await Promise.all([
+  const [recurrents, reservations, plagesAgenda] = await Promise.all([
     db.creneauRecurrent.findMany({
       where: {
         salleId: { in: salleIds },
@@ -95,7 +98,16 @@ export async function chargerOccupation(
       where: { salleId: { in: salleIds }, statut: "VALIDEE", date: { gte: debut, lte: fin } },
       include: { demande: { include: { prof: true } } },
     }),
+    chargerPlagesAgenda({ salleIds }),
   ]);
+  const profsAgenda = new Map(
+    (
+      await db.user.findMany({
+        where: { id: { in: [...new Set(plagesAgenda.map((p) => p.profId))] } },
+        select: { id: true, prenom: true, nom: true },
+      })
+    ).map((p) => [p.id, `${p.prenom} ${p.nom}`])
+  );
 
   const blocs: BlocOccupation[] = [];
 
@@ -113,6 +125,20 @@ export async function chargerOccupation(
           personne: `${c.prof.prenom} ${c.prof.nom}`,
         });
       }
+    }
+    if (!dateCouverteParAgenda(jour)) continue;
+    for (const p of plagesAgenda) {
+      if (p.jourSemaine !== nomJour) continue;
+      blocs.push({
+        id: `agenda-${p.profId}-${p.salleId}-${p.jourSemaine}-${p.debut}`,
+        type: "recurrent",
+        salleId: p.salleId,
+        jour: versParamDate(jour),
+        heureDebut: heureDe(p.debut),
+        heureFin: heureDe(p.fin),
+        personne: profsAgenda.get(p.profId) ?? "Enseignant",
+        agendaProfId: p.profId,
+      });
     }
   }
 
